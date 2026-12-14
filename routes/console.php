@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Jobs\ReleaseExpiredHolds;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Recovery sweep for lapsed 10-minute holds (the booking flow also expires them lazily).
+Schedule::job(new ReleaseExpiredHolds)
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->name('release-expired-holds');
+
+Schedule::command('idempotency:prune')->daily()->onOneServer();

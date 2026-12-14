@@ -452,10 +452,10 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: valid webhook; invalid HMAC; old timestamp; duplicate webhook; duplicate `/pay` reuses the attempt; provider retry doesn't charge twice; wrong amount; late success becomes `refund_pending`; delayed success on a failed attempt doesn't touch the newer attempt or the booking; no duplicate confirmation
 
 ### P4c: Expiry and cancellation 🔴 (~1.5h, depends on P4a)
-- [ ] `ReleaseExpiredHolds` (`ShouldBeUnique`, tries, backoff, `chunkById(100)`, a transaction per booking), scheduled `everyMinute()->withoutOverlapping()`
-- [ ] Cancel endpoint and `BookingPolicy::cancel`, refund for a confirmed booking
-- [ ] Prune command for idempotency records, scheduled daily
-- [ ] Tests: expiry restores seats once; lazy expiry frees seats with no scheduler; cancel; duplicate cancel; 24h boundary (exactly 24h passes, 24h − 1s fails); pay vs expire race; inventory invariant holds after every flow
+- [x] `ReleaseExpiredHolds` (`ShouldBeUnique`, tries, backoff, `chunkById(100)`, a transaction per booking), scheduled `everyMinute()->withoutOverlapping()`
+- [x] Cancel endpoint and `BookingPolicy::cancel`, refund for a confirmed booking
+- [x] Prune command for idempotency records, scheduled daily
+- [x] Tests: expiry restores seats once; lazy expiry frees seats with no scheduler; cancel; duplicate cancel; 24h boundary (exactly 24h passes, 24h − 1s fails); pay vs expire race; inventory invariant holds after every flow
 
 ### P4d: Concurrency proof 🔴 (~1.5h, depends on P4a, re-run after P4b and P4c)
 - [ ] `php artisan demo:stampede {event} --concurrency=50`: **separate processes** (`Concurrency` facade, process driver), one attendee per process, a shared start-time barrier; prints a success/failure table, remaining seats and the invariant check

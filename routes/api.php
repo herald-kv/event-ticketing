@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\TokenController;
 use App\Http\Controllers\Bookings\BookingController;
+use App\Http\Controllers\Bookings\CancelBookingController;
 use App\Http\Controllers\Events\OrganiserEventController;
 use App\Http\Controllers\Events\PosterController;
 use App\Http\Controllers\Events\PublicEventController;
@@ -52,5 +53,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->middleware(['throttle:bookings', 'idempotent'])->name('bookings.store');
         Route::post('/bookings/{booking}/pay', [PaymentController::class, 'store'])
             ->whereNumber('booking')->middleware('throttle:bookings')->name('bookings.pay');
+        Route::post('/bookings/{booking}/cancel', CancelBookingController::class)
+            ->whereNumber('booking')->name('bookings.cancel');
     });
 });

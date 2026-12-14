@@ -6,12 +6,14 @@ namespace App\Services;
 
 use App\DTOs\HoldTicketsData;
 use App\Enums\BookingStatus;
+use App\Enums\PaymentStatus;
 use App\Events\BookingCancelled;
 use App\Events\BookingConfirmed;
 use App\Events\BookingExpired;
 use App\Exceptions\ApiException;
 use App\Models\Booking;
 use App\Models\Event;
+use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -33,6 +35,8 @@ final class BookingService
     public const int MAX_QUANTITY = 10;
 
     public const int CANCELLATION_CUTOFF_HOURS = 24;
+
+    public function __construct(private readonly RefundService $refunds) {}
 
     /**
      * Reserve seats for 10 minutes. Safe to retry with the same Idempotency-Key:
@@ -87,6 +91,51 @@ final class BookingService
             return $this->findByIdempotencyKey($user, $data->idempotencyKey)
                 ?? throw new \LogicException('Idempotent booking vanished after a unique violation.');
         }
+    }
+
+    /**
+     * Cancel a held or confirmed booking up to 24 hours before the event.
+     * Seats go back to inventory; a successful payment is refunded.
+     */
+    public function cancel(Booking $booking): Booking
+    {
+        $result = DB::transaction(function () use ($booking): Booking|ApiException {
+            [$event, $locked] = $this->lockEventAndBooking($booking->id);
+
+            if ($locked->isHoldExpired()) {
+                $this->expireLocked($event, $locked); // commit the expiry, then report it
+
+                return ApiException::holdExpired();
+            }
+
+            if (! $locked->status->occupiesSeats()) {
+                return ApiException::bookingNotCancellable(); // already cancelled or expired
+            }
+
+            // Allowed while now <= starts_at - 24h: exactly 24 hours before is still allowed.
+            // Compared at second precision, because DATETIME columns store whole seconds.
+            if (now()->startOfSecond()->greaterThan($event->starts_at->subHours(self::CANCELLATION_CUTOFF_HOURS))) {
+                return ApiException::cancellationWindowClosed();
+            }
+
+            $this->cancelLocked($event, $locked);
+
+            // Lock order continues: Event -> Booking -> Payment.
+            $paid = Payment::query()->where('booking_id', $locked->id)
+                ->where('status', PaymentStatus::Succeeded)->lockForUpdate()->first();
+
+            if ($paid !== null) {
+                $this->refunds->requestRefundLocked($paid, $event->id);
+            }
+
+            return $locked;
+        });
+
+        if ($result instanceof ApiException) {
+            throw $result;
+        }
+
+        return $result;
     }
 
     /**

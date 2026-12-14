@@ -7,10 +7,8 @@ namespace App\Services;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\SimulatedOutcome;
-use App\Events\PaymentRefundRequested;
 use App\Exceptions\ApiException;
 use App\Jobs\FakePaymentProviderJob;
-use App\Jobs\RefundPaymentJob;
 use App\Models\Booking;
 use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
@@ -73,20 +71,5 @@ final class PaymentService
         FakePaymentProviderJob::dispatch($result->id, $outcome);
 
         return $result;
-    }
-
-    /**
-     * Move a payment whose money was taken into refund_pending and queue the refund.
-     * Caller must hold the payment row lock (and, by protocol, the event and booking locks).
-     */
-    public function requestRefundLocked(Payment $payment, int $eventId): void
-    {
-        $payment->status->assertCanTransitionTo(PaymentStatus::RefundPending);
-        $payment->status = PaymentStatus::RefundPending;
-        $payment->paid_at ??= now()->toImmutable();
-        $payment->save();
-
-        PaymentRefundRequested::dispatch($payment->id, $eventId);
-        DB::afterCommit(fn () => RefundPaymentJob::dispatch($payment->id));
     }
 }

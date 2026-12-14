@@ -28,7 +28,7 @@ final class WebhookService
 {
     public function __construct(
         private readonly BookingService $bookings,
-        private readonly PaymentService $payments,
+        private readonly RefundService $refunds,
     ) {}
 
     public function handle(WebhookPayload $payload): WebhookOutcome
@@ -117,7 +117,7 @@ final class WebhookService
 
     private function refund(Payment $attempt, Event $event, WebhookOutcome $outcome): WebhookOutcome
     {
-        $this->payments->requestRefundLocked($attempt, $event->id);
+        $this->refunds->requestRefundLocked($attempt, $event->id);
 
         return $outcome;
     }
