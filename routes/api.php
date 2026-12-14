@@ -11,6 +11,7 @@ use App\Http\Controllers\Events\PosterController;
 use App\Http\Controllers\Events\PublicEventController;
 use App\Http\Controllers\Payments\PaymentController;
 use App\Http\Controllers\Payments\PaymentWebhookController;
+use App\Http\Controllers\Waitlist\WaitlistController;
 use App\Http\Middleware\VerifyWebhookSignature;
 use Illuminate\Support\Facades\Route;
 
@@ -55,5 +56,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->whereNumber('booking')->middleware('throttle:bookings')->name('bookings.pay');
         Route::post('/bookings/{booking}/cancel', CancelBookingController::class)
             ->whereNumber('booking')->name('bookings.cancel');
+
+        Route::post('/events/{event}/waitlist', [WaitlistController::class, 'store'])->whereNumber('event')->name('waitlist.join');
+        Route::delete('/events/{event}/waitlist', [WaitlistController::class, 'destroy'])->whereNumber('event')->name('waitlist.leave');
     });
 });

@@ -465,8 +465,8 @@ No assignment requirement is dropped; this ordering only schedules the work.
   - [ ] Concurrent `/pay` and expiry: a consistent final state
 
 ### P5: Waitlist 🟠 (~1h, depends on P4c)
-- [ ] Join and leave, `NotifyWaitlistEntries` job, `SeatsAvailableNotification` (§10)
-- [ ] Tests: can join only when sold out; duplicate join gets 409; FIFO order; released quantity N notifies N entries; a re-dispatched job doesn't notify anyone twice; a notification doesn't reserve a seat
+- [x] Join and leave, `NotifyWaitlistEntries` job, `SeatsAvailableNotification` (§10)
+- [x] Tests: can join only when sold out; duplicate join gets 409; FIFO order; released quantity N notifies N entries; a re-dispatched job doesn't notify anyone twice; a notification doesn't reserve a seat
 
 ### P6: Public listing 🟠 (~1.5h, depends on P3 and P4a)
 - [ ] Filters, pagination, cache key and version, single-query availability merge, rate limiter (§11)
