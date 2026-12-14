@@ -473,9 +473,9 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: only published and upcoming events; filters; availability is fresh after a hold despite the cache; query count stays constant regardless of page size; 429 when throttled
 
 ### P7: Stats and email 🟠 (~1h, depends on P4b)
-- [ ] `StatsService`, the endpoint, Redis cache with `Cache::lock` rebuild, `InvalidateStatsCache` listener (§12)
-- [ ] Confirmation email verified in Mailpit
-- [ ] Tests: definitions (confirmed only; refunded excluded; cancelled confirmed booking excluded); cache invalidated after confirm and cancel
+- [x] `StatsService`, the endpoint, Redis cache with `Cache::lock` rebuild, `InvalidateStatsCache` listener (§12)
+- [x] Confirmation email verified in Mailpit
+- [x] Tests: definitions (confirmed only; refunded excluded; cancelled confirmed booking excluded); cache invalidated after confirm and cancel
 
 ### P8: CSV reports 🟢 (~1.5h, depends on P4b)
 - [ ] Endpoint, `GenerateSalesReport` (`chunkById(500)`), private storage, status, download policy
