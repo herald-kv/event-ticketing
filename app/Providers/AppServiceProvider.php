@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Support\EnvironmentValidator;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -18,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureModels();
+        $this->configureRateLimiting();
         $this->validateEnvironment();
     }
 
@@ -32,6 +36,24 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading($strict);
         Model::preventSilentlyDiscardingAttributes($strict);
         Model::preventAccessingMissingAttributes($strict);
+    }
+
+    private function configureRateLimiting(): void
+    {
+        // Brute-force protection: per email AND per IP.
+        RateLimiter::for('login', fn (Request $request): array => [
+            Limit::perMinute(5)->by('login:email:'.mb_strtolower((string) $request->input('email'))),
+            Limit::perMinute(20)->by('login:ip:'.$request->ip()),
+        ]);
+
+        RateLimiter::for('register', fn (Request $request): Limit => Limit::perMinute(10)->by('register:'.$request->ip()));
+
+        RateLimiter::for('bookings', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by('bookings:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        RateLimiter::for('public', fn (Request $request): Limit => Limit::perMinute(60)->by('public:'.$request->ip()));
+
+        RateLimiter::for('webhooks', fn (Request $request): Limit => Limit::perMinute(300)->by('webhooks:'.$request->ip()));
     }
 
     private function validateEnvironment(): void

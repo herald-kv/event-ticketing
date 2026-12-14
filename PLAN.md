@@ -426,9 +426,9 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: enum transitions, CHECK constraint rejects negative inventory, payment guard columns reject a second success or a second pending attempt
 
 ### P2: Auth and roles 🔴 (~1h, depends on P1)
-- [ ] Register (always attendee), login (throttled), logout, `me`, list and revoke tokens
-- [ ] `EnsureRole` middleware, JSON error rendering
-- [ ] Tests: register; `role: admin` is ignored; login OK and failed; revoke own token; cannot revoke another user's token
+- [x] Register (always attendee), login (throttled), logout, `me`, list and revoke tokens
+- [x] `EnsureRole` middleware, JSON error rendering
+- [x] Tests: register; `role: admin` is ignored; login OK and failed; revoke own token; cannot revoke another user's token
 
 ### P3: Event management 🔴 (~1.5h, depends on P2)
 - [ ] Form Requests, readonly DTOs, `EventService`, `EventResource`, `EventPolicy`
