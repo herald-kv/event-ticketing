@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\StatsController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\TokenController;
@@ -65,5 +66,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/stats', StatsController::class)->name('stats');
+        Route::post('/events/{event}/reports', [ReportController::class, 'store'])->whereNumber('event')->name('reports.store');
+        Route::get('/reports/{report}', [ReportController::class, 'show'])->whereNumber('report')->name('reports.show');
+        Route::get('/reports/{report}/download', [ReportController::class, 'download'])->whereNumber('report')->name('reports.download');
     });
 });

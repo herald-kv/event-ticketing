@@ -478,8 +478,8 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: definitions (confirmed only; refunded excluded; cancelled confirmed booking excluded); cache invalidated after confirm and cancel
 
 ### P8: CSV reports 🟢 (~1.5h, depends on P4b)
-- [ ] Endpoint, `GenerateSalesReport` (`chunkById(500)`), private storage, status, download policy
-- [ ] Tests: admin only; only the creator can download; only when ready; a failure sets `failed`
+- [x] Endpoint, `GenerateSalesReport` (`chunkById(500)`), private storage, status, download policy
+- [x] Tests: admin only; only the creator can download; only when ready; a failure sets `failed`
 
 ### P9: Hardening 🟢 (~1.5h, depends on P3)
 - [ ] Poster: content-based validation, size limits, signature and expiry verification tests
