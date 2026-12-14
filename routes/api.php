@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\TokenController;
 use App\Http\Controllers\Bookings\BookingController;
 use App\Http\Controllers\Bookings\CancelBookingController;
+use App\Http\Controllers\Demo\DemoController;
 use App\Http\Controllers\Events\OrganiserEventController;
 use App\Http\Controllers\Events\PosterController;
 use App\Http\Controllers\Events\PublicEventController;
@@ -32,6 +33,16 @@ Route::get('/posters/{event}', [PosterController::class, 'show'])
 // Payment provider callbacks: authenticated by HMAC signature, not by a user token.
 Route::post('/webhooks/payments', PaymentWebhookController::class)
     ->middleware(['throttle:webhooks', VerifyWebhookSignature::class])->name('webhooks.payments');
+
+// Demo console helpers: local only (404 otherwise). They cover only what a browser
+// cannot do itself; every user action in the console goes through the real API above/below.
+Route::middleware('demo')->prefix('demo')->name('demo.')->group(function (): void {
+    Route::post('/stampede/prepare', [DemoController::class, 'prepareStampede'])->name('stampede.prepare');
+    Route::post('/stampede/processes', [DemoController::class, 'processStampede'])->name('stampede.processes');
+    Route::get('/events/{event}/inventory', [DemoController::class, 'inventory'])->whereNumber('event')->name('inventory');
+    Route::post('/bookings/{booking}/expire-hold', [DemoController::class, 'expireHold'])->whereNumber('booking')->name('expire-hold');
+    Route::post('/payments/{payment}/webhook', [DemoController::class, 'webhook'])->whereNumber('payment')->name('webhook');
+});
 
 // --- Authenticated ----------------------------------------------------------
 Route::middleware('auth:sanctum')->group(function (): void {

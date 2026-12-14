@@ -38,7 +38,9 @@ return [
 
         'array' => [
             'driver' => 'array',
-            'serialize' => false,
+            // Tests serialize like Redis does, so cached objects that Redis would
+            // refuse to unserialize (serializable_classes = false) fail in tests too.
+            'serialize' => (bool) env('CACHE_ARRAY_SERIALIZE', false),
         ],
 
         'database' => [

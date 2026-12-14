@@ -203,6 +203,20 @@ make ci          # Pint + Larastan + composer audit + tests: the same checks as 
 
 CI (`.github/workflows/ci.yml`) runs the same checks against MySQL 8.4 and Redis services. It is not connected to a remote repository yet; `make ci` runs it locally.
 
+## Demo console
+
+`make setup` enables a **local-only** demo console at **http://localhost:8080/demo**. It's a single page with no build step: an API client with role switching, live seat counts, scenario buttons and a request log that shows every call's status, headers and body.
+
+- Every user action goes through the **public API**, with the same auth, idempotency and policies.
+- A few helpers under `/api/demo/*` do only what a browser can't do itself:
+  - sign provider webhooks (the secret stays on the server)
+  - fast-forward a hold's clock
+  - prepare stampede attendees
+  - run the multi-process stampede
+- The console and its helpers return **404** unless `DEMO_CONSOLE_ENABLED=true`, and they are **always** off in production.
+
+See [DEMO.md](DEMO.md) for the run of show.
+
 ## Demo script
 
 ```bash

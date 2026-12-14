@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Enums\BookingStatus;
-use App\Models\Booking;
+use App\Services\Demo\DemoToolkit;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -14,7 +13,7 @@ use Illuminate\Console\Command;
 #[Description('Demo: make a held booking\'s 10-minute hold lapse now (seats are released lazily or by the sweeper)')]
 final class DemoExpireHold extends Command
 {
-    public function handle(): int
+    public function handle(DemoToolkit $toolkit): int
     {
         if ($this->laravel->isProduction()) {
             $this->components->error('Demo commands are disabled in production.');
@@ -22,12 +21,7 @@ final class DemoExpireHold extends Command
             return self::FAILURE;
         }
 
-        $updated = Booking::query()
-            ->whereKey((int) $this->argument('booking'))
-            ->where('status', BookingStatus::Held)
-            ->update(['hold_expires_at' => now()->subSecond()]);
-
-        $updated === 1
+        $toolkit->expireHold((int) $this->argument('booking'))
             ? $this->components->info('Hold lapsed. Paying now returns HOLD_EXPIRED; a webhook now is refunded.')
             : $this->components->warn('No held booking with that id.');
 

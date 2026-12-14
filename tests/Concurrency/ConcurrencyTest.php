@@ -101,3 +101,13 @@ it('resolves a payment racing the expiry sweep to one consistent outcome', funct
         ->and(Payment::query()->where('status', PaymentStatus::Succeeded)->count())->toBeLessThanOrEqual(1);
     assertInventoryConsistent($event);
 })->with([1, 2, 3]);
+
+it('runs the server-side stampede from the demo console', function (): void {
+    organiser();
+
+    Pest\Laravel\postJson('/api/demo/stampede/processes', ['seats' => 2, 'requests' => 6])
+        ->assertOk()
+        ->assertJsonPath('booked', 2)
+        ->assertJsonPath('rejected.SOLD_OUT', 4)
+        ->assertJsonPath('inventory.consistent', true);
+});

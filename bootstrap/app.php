@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Exceptions\ApiException;
+use App\Exceptions\InvalidStateTransition;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnsureDemoConsoleEnabled;
 use App\Http\Middleware\EnsureIdempotency;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Auth\AuthenticationException;
@@ -29,9 +32,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureRole::class,
             'idempotent' => EnsureIdempotency::class,
+            'demo' => EnsureDemoConsoleEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Expected client errors (SOLD_OUT, FORBIDDEN, ...) are responses, not incidents:
+        // keep them out of the error log.
+        $exceptions->dontReport([ApiException::class, InvalidStateTransition::class]);
+
         // Never echo these back in validation errors or flash them to the session.
         $exceptions->dontFlash(['password', 'password_confirmation', 'current_password', 'token']);
 

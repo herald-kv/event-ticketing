@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\DTOs\EventFilters;
 use App\Models\Event;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
@@ -25,23 +26,33 @@ final class EventListingService
 
     public const int TTL_SECONDS = 300;
 
+    /** Bump when the cached shape changes, so old entries are never read after a deploy. */
+    private const int FORMAT = 2;
+
     /**
      * @return LengthAwarePaginator<int, Event>
      */
     public function list(EventFilters $filters): LengthAwarePaginator
     {
-        $key = sprintf('events:list:v%d:%s', $this->version(), $filters->cacheKey());
+        $key = sprintf('events:list:f%d:v%d:%s', self::FORMAT, $this->version(), $filters->cacheKey());
 
-        /** @var array{items: list<Event>, total: int} $cached */
+        // Only plain arrays go into the cache: the cache refuses to unserialize objects
+        // (config cache.serializable_classes = false, a guard against object injection).
+        /** @var array{rows: list<array{attributes: array<string, mixed>, organiser: array<string, mixed>|null}>, total: int} $cached */
         $cached = Cache::remember($key, self::TTL_SECONDS, function () use ($filters): array {
             $page = $this->query($filters)->paginate(perPage: $filters->perPage, page: $filters->page);
 
-            return ['items' => array_values($page->getCollection()->all()), 'total' => $page->total()];
+            return [
+                'rows' => array_values($page->getCollection()->map(fn (Event $event): array => [
+                    'attributes' => $event->getAttributes(),
+                    'organiser' => $event->organiser?->only(['id', 'name']),
+                ])->all()),
+                'total' => $page->total(),
+            ];
         });
 
-        // Build a fresh paginator from copies: nothing downstream can mutate what is cached.
         $page = new LengthAwarePaginator(
-            array_map(static fn (Event $event): Event => clone $event, $cached['items']),
+            array_map($this->rehydrate(...), $cached['rows']),
             $cached['total'],
             $filters->perPage,
             $filters->page,
@@ -103,6 +114,17 @@ final class EventListingService
             $event->available_seats = (int) ($seats[$event->id] ?? 0);
             $event->syncOriginalAttribute('available_seats');
         });
+    }
+
+    /**
+     * @param  array{attributes: array<string, mixed>, organiser: array<string, mixed>|null}  $row
+     */
+    private function rehydrate(array $row): Event
+    {
+        $event = (new Event)->newFromBuilder($row['attributes']);
+        $event->setRelation('organiser', $row['organiser'] === null ? null : (new User)->newFromBuilder($row['organiser']));
+
+        return $event;
     }
 
     private function escapeLike(string $value): string
