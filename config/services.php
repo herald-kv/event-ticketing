@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     /*
@@ -26,6 +28,12 @@ return [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+    ],
+
+    'payments' => [
+        'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
+        'webhook_tolerance_seconds' => (int) env('PAYMENT_WEBHOOK_TOLERANCE_SECONDS', 300),
+        'webhook_url' => env('PAYMENT_WEBHOOK_URL', 'http://localhost/api/webhooks/payments'),
     ],
 
     'slack' => [

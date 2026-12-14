@@ -405,16 +405,16 @@ Priorities: 🔴 critical for the Dec 15 demo · 🟠 right after the core flow 
 No assignment requirement is dropped; this ordering only schedules the work.
 
 ### P0: Setup and tooling 🔴 (~1.5h, no dependencies)
-- [ ] Laravel 13 app, Sail with PHP 8.5 runtime, MySQL 8.4, Redis, Mailpit
-- [ ] Confirm the versions of every dependency and record them in the README
-- [ ] `php artisan install:api` (Sanctum)
-- [ ] Redis for cache and queue (`after_commit => true`), MySQL `testing` database
-- [ ] `.env.example` and startup checks for required env variables
-- [ ] `pint.json` (Laravel preset plus `declare_strict_types`)
-- [ ] Larastan `phpstan.neon` (level 6+)
-- [ ] `AppServiceProvider`: `preventLazyLoading`, `preventSilentlyDiscardingAttributes`, `preventAccessingMissingAttributes` (non-production)
-- [ ] Basic CI: Pint `--test`, PHPStan, `composer audit`, Pest against MySQL and Redis services
-- [ ] `make setup`: sail up, composer install, key generation if missing, `migrate` (**not** fresh), idempotent seed, then print the commands for the queue worker and scheduler. `make reset` is the explicitly destructive rebuild.
+- [x] Laravel 13 app, Sail with PHP 8.5 runtime, MySQL 8.4, Redis, Mailpit
+- [x] Confirm the versions of every dependency and record them in the README
+- [x] `php artisan install:api` (Sanctum)
+- [x] Redis for cache and queue (`after_commit => true`), MySQL `testing` database
+- [x] `.env.example` and startup checks for required env variables
+- [x] `pint.json` (Laravel preset plus `declare_strict_types`)
+- [x] Larastan `phpstan.neon` (level 6+)
+- [x] `AppServiceProvider`: `preventLazyLoading`, `preventSilentlyDiscardingAttributes`, `preventAccessingMissingAttributes` (non-production)
+- [x] Basic CI: Pint `--test`, PHPStan, `composer audit`, Pest against MySQL and Redis services
+- [x] `make setup`: sail up, composer install, key generation if missing, `migrate` (**not** fresh), idempotent seed, then print the commands for the queue worker and scheduler. `make reset` is the explicitly destructive rebuild.
 
 ### P1: Domain and database 🔴 (~2h, depends on P0)
 - [ ] Enums (§5) with transition tests

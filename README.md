@@ -1,58 +1,70 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Event Ticketing
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A backend ticket-booking platform. Organisers publish events with limited capacity, and attendees hold, pay for and cancel tickets. The system **never oversells, never double-charges, and never exposes one user's data to another**, even when many people book at the same time.
 
-## About Laravel
+Booking is **quantity-based**: you request 2 tickets and the system reserves 2 seats from the event's inventory. There is no seat selection.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+See [PLAN.md](PLAN.md) for the full design: schema, locking strategy, idempotency, payments and the phase plan.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Component | Version |
+|---|---|
+| PHP | 8.5.13 (Sail runtime `8.5`) |
+| Laravel | 13.46 |
+| MySQL | 8.4.13 LTS |
+| Redis | 7.4.12 (cache, queue, sessions, locks) |
+| Auth | Laravel Sanctum |
+| Mail | Mailpit |
+| Tests | Pest 4.7 (PHPUnit 12.5), against MySQL |
+| Quality | Pint 1.32 (strict types enforced), Larastan 3.16 (level 6), `composer audit` |
 
-## Learning Laravel
+## Setup
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Requirements: Docker and `make`.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+make setup
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+This copies `.env.example` to `.env`, installs dependencies, generates the app key and the webhook secret if they are missing, starts the containers, waits for MySQL, validates the environment, runs migrations and seeds the demo data.
+It is **safe to re-run**: it never drops data. Use `make reset` for a deliberately destructive rebuild.
 
-## Contributing
+Then, in separate terminals:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+make worker     # queue worker (emails, payments, waitlist, reports)
+make schedule   # scheduler (expires unpaid holds every minute)
+```
 
-## Code of Conduct
+| Service | URL |
+|---|---|
+| API | http://localhost:8080/api |
+| Health check | http://localhost:8080/up |
+| Mailpit | http://localhost:8025 |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Ports can be changed in `.env` (`APP_PORT`, `FORWARD_DB_PORT`, ...).
 
-## Security Vulnerabilities
+## Development
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+make help       # list all targets
+make test       # Pest test suite (MySQL)
+make lint       # Pint formatting check  (make lint-fix to apply)
+make stan       # Larastan, level 6
+make audit      # composer audit
+make ci         # everything CI runs, locally
+```
 
-## License
+CI (`.github/workflows/ci.yml`) runs the same checks against MySQL 8.4 and Redis service containers.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Safeguards
+
+- **Startup checks:** HTTP requests, queue workers and the scheduler refuse to start if a required variable (`APP_KEY`, DB, Redis, `PAYMENT_WEBHOOK_SECRET`) is missing. `php artisan app:check-env` runs the same check. Only names are reported, never values.
+- **Strict models outside production:** lazy loading (N+1), silently discarded attributes and access to missing attributes all throw.
+- **Queued work after commit:** `after_commit` is enabled on every queue connection, so jobs never run for a transaction that rolled back.
+- **Tests run on MySQL**, never SQLite, because locking and concurrency behaviour must be tested on the real engine.
+
+## Demo credentials
+
+Added in Phase 1.
