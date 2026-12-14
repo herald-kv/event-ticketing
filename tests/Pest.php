@@ -6,7 +6,12 @@ use App\Enums\BookingStatus;
 use App\Models\Event;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
+
+use function Pest\Laravel\postJson;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
 pest()->extend(TestCase::class)->in('Unit');
@@ -38,4 +43,20 @@ function assertInventoryConsistent(Event $event): void
 
     expect($event->available_seats)->toBeGreaterThanOrEqual(0)
         ->and($event->available_seats + $occupied)->toBe($event->total_seats);
+}
+
+/**
+ * POST /api/bookings as the given user.
+ *
+ * @return TestResponse<Response>
+ */
+function hold(User $user, int $eventId, int $quantity = 1, ?string $key = 'key-1'): TestResponse
+{
+    Sanctum::actingAs($user);
+
+    return postJson(
+        '/api/bookings',
+        ['event_id' => $eventId, 'quantity' => $quantity],
+        $key === null ? [] : ['Idempotency-Key' => $key],
+    );
 }

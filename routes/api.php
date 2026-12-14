@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\TokenController;
+use App\Http\Controllers\Bookings\BookingController;
 use App\Http\Controllers\Events\OrganiserEventController;
 use App\Http\Controllers\Events\PosterController;
 use App\Http\Controllers\Events\PublicEventController;
@@ -34,5 +35,13 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::patch('/events/{event}', [OrganiserEventController::class, 'update'])->whereNumber('event')->name('events.update');
         Route::post('/events/{event}/publish', [OrganiserEventController::class, 'publish'])->whereNumber('event')->name('events.publish');
         Route::post('/events/{event}/poster', [OrganiserEventController::class, 'uploadPoster'])->whereNumber('event')->name('events.poster');
+    });
+
+    // Attendees: ownership of each booking is enforced by BookingPolicy (404 otherwise).
+    Route::middleware('role:attendee')->group(function (): void {
+        Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
+        Route::get('/bookings/{booking}', [BookingController::class, 'show'])->whereNumber('booking')->name('bookings.show');
+        Route::post('/bookings', [BookingController::class, 'store'])
+            ->middleware(['throttle:bookings', 'idempotent'])->name('bookings.store');
     });
 });

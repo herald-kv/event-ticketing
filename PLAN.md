@@ -438,10 +438,10 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: organiser creates; attendee can't; can't update another organiser's event; can't publish an invalid event; can't reduce capacity below occupied seats; price change leaves existing `amount_paise` alone
 
 ### P4a: Hold and idempotency 🔴 (~2.5h, depends on P3)
-- [ ] `BookingService::hold` with lock, lazy expiry and checks (§7); quantity 1–10; attendees only
-- [ ] `EnsureIdempotency` and `IdempotencyService` with database claim, CAS takeover and owner-conditional completion (§9)
-- [ ] `BookingResource`, booking list and show (owner only)
-- [ ] Tests: hold OK; sold out; invalid quantity; unpublished or past event; same key replays; same key with different payload gets 409; stale-processing takeover; lost ownership doesn't overwrite; another user's booking gets 404
+- [x] `BookingService::hold` with lock, lazy expiry and checks (§7); quantity 1–10; attendees only
+- [x] `EnsureIdempotency` and `IdempotencyService` with database claim, CAS takeover and owner-conditional completion (§9)
+- [x] `BookingResource`, booking list and show (owner only)
+- [x] Tests: hold OK; sold out; invalid quantity; unpublished or past event; same key replays; same key with different payload gets 409; stale-processing takeover; lost ownership doesn't overwrite; another user's booking gets 404
 
 ### P4b: Payments and webhook 🔴 (~2.5h, depends on P4a)
 - [ ] `payments` attempts, `/pay`, `FakePaymentProviderJob` with `fake_provider_charges`
