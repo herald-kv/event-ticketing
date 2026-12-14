@@ -1,0 +1,154 @@
+### Event Ticketing API: run top to bottom (VS Code REST Client / JetBrains HTTP client).
+### Responses from named requests feed later ones.
+
+@base = http://localhost:8080/api
+
+### --- Auth ---------------------------------------------------------------
+
+# @name attendeeLogin
+POST {{base}}/login
+Accept: application/json
+Content-Type: application/json
+
+{"email": "attendee1@event-ticketing.test", "password": "password", "device_name": "rest-client"}
+
+###
+@attendee = {{attendeeLogin.response.body.token}}
+
+# @name organiserLogin
+POST {{base}}/login
+Accept: application/json
+Content-Type: application/json
+
+{"email": "organiser1@event-ticketing.test", "password": "password"}
+
+###
+@organiser = {{organiserLogin.response.body.token}}
+
+# @name adminLogin
+POST {{base}}/login
+Accept: application/json
+Content-Type: application/json
+
+{"email": "admin@event-ticketing.test", "password": "password"}
+
+###
+@admin = {{adminLogin.response.body.token}}
+
+### Register: any "role" in the payload is ignored (always attendee)
+POST {{base}}/register
+Accept: application/json
+Content-Type: application/json
+
+{"name": "New Person", "email": "new.person@example.test", "password": "secret-pass-1", "password_confirmation": "secret-pass-1", "role": "admin"}
+
+### My tokens
+GET {{base}}/tokens
+Accept: application/json
+Authorization: Bearer {{attendee}}
+
+### --- Public listing -------------------------------------------------------
+
+GET {{base}}/events?per_page=5&max_price_paise=300000
+Accept: application/json
+
+### --- Organiser ------------------------------------------------------------
+
+# @name createEvent
+POST {{base}}/events
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{organiser}}
+
+{"title": "Demo Night", "venue": "NCPA Mumbai", "starts_at": "2027-01-20T19:00:00+05:30", "total_seats": 3, "price_paise": 149900}
+
+###
+@eventId = {{createEvent.response.body.data.id}}
+
+### Publish
+POST {{base}}/events/{{eventId}}/publish
+Accept: application/json
+Authorization: Bearer {{organiser}}
+
+### Change capacity (cannot go below held + sold seats)
+PATCH {{base}}/events/{{eventId}}
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{organiser}}
+
+{"total_seats": 4}
+
+### --- Booking --------------------------------------------------------------
+
+# @name hold
+POST {{base}}/bookings
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{attendee}}
+Idempotency-Key: demo-hold-1
+
+{"event_id": {{eventId}}, "quantity": 2}
+
+###
+@bookingId = {{hold.response.body.data.id}}
+
+### Same key, same body: replayed (Idempotent-Replayed: true), no second booking
+POST {{base}}/bookings
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{attendee}}
+Idempotency-Key: demo-hold-1
+
+{"event_id": {{eventId}}, "quantity": 2}
+
+### Same key, different body: 409 IDEMPOTENCY_KEY_REUSED
+POST {{base}}/bookings
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{attendee}}
+Idempotency-Key: demo-hold-1
+
+{"event_id": {{eventId}}, "quantity": 1}
+
+### Pay (202): with `make worker` running, the webhook confirms it and Mailpit gets the email.
+### Optional body {"outcome": "fail"} or {"outcome": "wrong_amount"} (non-production only)
+POST {{base}}/bookings/{{bookingId}}/pay
+Accept: application/json
+Authorization: Bearer {{attendee}}
+
+### Booking status
+GET {{base}}/bookings/{{bookingId}}
+Accept: application/json
+Authorization: Bearer {{attendee}}
+
+### Someone else's booking: 404 (IDOR protection)
+GET {{base}}/bookings/{{bookingId}}
+Accept: application/json
+Authorization: Bearer {{organiser}}
+
+### Cancel (allowed up to 24h before the event; refunds a paid booking)
+POST {{base}}/bookings/{{bookingId}}/cancel
+Accept: application/json
+Authorization: Bearer {{attendee}}
+
+### --- Waitlist (event must be sold out) -----------------------------------
+
+POST {{base}}/events/{{eventId}}/waitlist
+Accept: application/json
+Authorization: Bearer {{attendee}}
+
+### --- Admin ----------------------------------------------------------------
+
+GET {{base}}/admin/stats
+Accept: application/json
+Authorization: Bearer {{admin}}
+
+###
+# @name report
+POST {{base}}/admin/events/{{eventId}}/reports
+Accept: application/json
+Authorization: Bearer {{admin}}
+
+###
+GET {{base}}/admin/reports/{{report.response.body.data.id}}/download
+Authorization: Bearer {{admin}}

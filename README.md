@@ -1,10 +1,11 @@
 # Event Ticketing
 
-A backend ticket-booking platform. Organisers publish events with limited capacity, and attendees hold, pay for and cancel tickets. The system **never oversells, never double-charges, and never exposes one user's data to another**, even when many people book at the same time.
+A backend for a ticketing platform. Organisers publish events with limited seats. Attendees hold, pay for and cancel tickets. The system **never oversells, never double-charges, and never lets one user see another user's data**, even when many people book at the same time.
 
-Booking is **quantity-based**: you request 2 tickets and the system reserves 2 seats from the event's inventory. There is no seat selection.
+Booking is **quantity-based**: a request for 2 tickets reserves 2 seats from the event's inventory. There is no seat selection.
 
-See [PLAN.md](PLAN.md) for the full design: schema, locking strategy, idempotency, payments and the phase plan.
+- **Design and phase plan:** [PLAN.md](PLAN.md)
+- **Try the API:** [api.http](api.http) (VS Code REST Client / JetBrains HTTP client)
 
 ## Stack
 
@@ -14,9 +15,9 @@ See [PLAN.md](PLAN.md) for the full design: schema, locking strategy, idempotenc
 | Laravel | 13.46 |
 | MySQL | 8.4.13 LTS |
 | Redis | 7.4.12 (cache, queue, sessions, locks) |
-| Auth | Laravel Sanctum |
+| Auth | Laravel Sanctum (API tokens) |
 | Mail | Mailpit |
-| Tests | Pest 4.7 (PHPUnit 12.5), against MySQL |
+| Tests | Pest 4.7 (PHPUnit 12.5), on MySQL |
 | Quality | Pint 1.32 (strict types enforced), Larastan 3.16 (level 6), `composer audit` |
 
 ## Setup
@@ -27,47 +28,34 @@ Requirements: Docker and `make`.
 make setup
 ```
 
-This copies `.env.example` to `.env`, installs dependencies, generates the app key and the webhook secret if they are missing, starts the containers, waits for MySQL, validates the environment, runs migrations and seeds the demo data.
-It is **safe to re-run**: it never drops data. Use `make reset` for a deliberately destructive rebuild.
+This one command does the following:
+- copies `.env.example` to `.env`
+- installs dependencies
+- generates the app key and the webhook secret if they are missing
+- starts the containers and waits for MySQL
+- validates the environment
+- runs migrations and seeds the demo data
 
-Then, in separate terminals:
+It is **safe to re-run** because it never drops data. `make reset` is the deliberately destructive rebuild, and it asks for confirmation.
+
+Then, in two more terminals:
 
 ```bash
-make worker     # queue worker (emails, payments, waitlist, reports)
-make schedule   # scheduler (expires unpaid holds every minute)
+make worker     # queue worker: payments, emails, refunds, waitlist, reports
+make schedule   # scheduler: releases lapsed holds every minute
 ```
 
 | Service | URL |
 |---|---|
 | API | http://localhost:8080/api |
 | Health check | http://localhost:8080/up |
-| Mailpit | http://localhost:8025 |
+| Mailpit (emails) | http://localhost:8025 |
 
-Ports can be changed in `.env` (`APP_PORT`, `FORWARD_DB_PORT`, ...).
-
-## Development
-
-```bash
-make help       # list all targets
-make test       # Pest test suite (MySQL)
-make lint       # Pint formatting check  (make lint-fix to apply)
-make stan       # Larastan, level 6
-make audit      # composer audit
-make ci         # everything CI runs, locally
-```
-
-CI (`.github/workflows/ci.yml`) runs the same checks against MySQL 8.4 and Redis service containers.
-
-## Safeguards
-
-- **Startup checks:** HTTP requests, queue workers and the scheduler refuse to start if a required variable (`APP_KEY`, DB, Redis, `PAYMENT_WEBHOOK_SECRET`) is missing. `php artisan app:check-env` runs the same check. Only names are reported, never values.
-- **Strict models outside production:** lazy loading (N+1), silently discarded attributes and access to missing attributes all throw.
-- **Queued work after commit:** `after_commit` is enabled on every queue connection, so jobs never run for a transaction that rolled back.
-- **Tests run on MySQL**, never SQLite, because locking and concurrency behaviour must be tested on the real engine.
+You can change the ports in `.env` (`APP_PORT`, `FORWARD_DB_PORT`, and so on).
 
 ## Demo credentials
 
-Created by `make setup` (the seeder is idempotent). **Demo-only passwords. Never use these anywhere real.**
+The seeder creates these accounts (it is idempotent). **These passwords are for the demo only.**
 
 | Role | Email | Password |
 |---|---|---|
@@ -75,21 +63,157 @@ Created by `make setup` (the seeder is idempotent). **Demo-only passwords. Never
 | Organiser | `organiser1@event-ticketing.test`, `organiser2@event-ticketing.test` | `password` |
 | Attendee | `attendee1@event-ticketing.test` … `attendee20@event-ticketing.test` | `password` |
 
-Public registration always creates an **attendee**. Organiser and admin accounts exist only through the seeder.
+Public registration **always** creates an attendee. Organiser and admin accounts exist only through the seeder.
 
-Seeded events include published and draft events, a past event, one starting within 24 hours (cancellation window closed), a **5-seat event for the stampede demo**, and a genuinely sold-out event (for the waitlist).
+The seeded events are:
+- published events
+- draft events
+- a past event
+- an event starting in 12 hours, so the cancellation window is closed
+- a **5-seat event** for the stampede demo
+- a genuinely **sold-out** event, for the waitlist
 
-## Data model
+## API
 
-Money is stored as integer **paise** (`price_paise`, `amount_paise`) and is never a float. The `Money` value object formats it, for example `₹1,499.00`.
+Every error has the same shape: `{"error": {"code": "SOLD_OUT", "message": "..."}}`. Validation errors also include `fields`.
 
-| Guarantee | Enforced by |
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/api/register` | guest | always an attendee |
+| POST | `/api/login` | guest | rate limited by email and by IP |
+| POST | `/api/logout` | user | revokes the current token |
+| GET | `/api/me`, `/api/tokens` | user | |
+| DELETE | `/api/tokens/{id}` | user | own tokens only; another user's token returns 404 |
+| GET | `/api/events` | public | filters `from`, `to`, `venue`, `max_price_paise`, `q`; paginated, cached, rate limited |
+| GET | `/api/events/{id}` | public | drafts are visible only to their organiser |
+| GET | `/api/posters/{id}` | signed URL | temporary signed link, valid for 15 minutes |
+| GET | `/api/organiser/events` | organiser | own events |
+| POST | `/api/events` | organiser | created as a draft |
+| PATCH | `/api/events/{id}` | owner | capacity can't go below seats held or sold |
+| POST | `/api/events/{id}/publish` | owner | |
+| POST | `/api/events/{id}/poster` | owner | multipart field `poster` |
+| POST | `/api/bookings` | attendee | **`Idempotency-Key` header required**; returns 201 with the hold |
+| GET | `/api/bookings`, `/api/bookings/{id}` | owner | someone else's booking returns 404 |
+| POST | `/api/bookings/{id}/pay` | owner | returns 202; the webhook confirms the booking |
+| POST | `/api/bookings/{id}/cancel` | owner | up to 24 hours before the event |
+| POST/DELETE | `/api/events/{id}/waitlist` | attendee | joining is only possible while the event is sold out |
+| POST | `/api/webhooks/payments` | HMAC | `X-Signature: t=…,v1=…` |
+| GET | `/api/admin/stats[?event_id=]` | admin | tickets sold and revenue, cached |
+| POST | `/api/admin/events/{id}/reports` | admin | returns 202 and queues the CSV job |
+| GET | `/api/admin/reports/{id}[/download]` | requesting admin only | |
+
+## How the guarantees are enforced
+
+### No overselling: transactions and row locks
+
+Every operation that changes inventory runs in `DB::transaction()` and locks rows in a single, fixed order:
+
+```
+Event row  ->  Booking row  ->  Payment row
+```
+
+The **event row is the serialisation point**: the hold, expiry, cancellation, payment confirmation and capacity changes for one event all queue on it. Because the order is always the same, two operations can't deadlock. Each operation re-reads its rows *after* taking the lock and makes its decisions only on those locked copies.
+
+A database `CHECK (available_seats >= 0 AND available_seats <= total_seats)` is the last line of defence.
+
+> **The proof.** `php artisan demo:stampede --seats=5 --concurrency=50` launches 50 separate PHP processes, each with its own MySQL connection, and they all hit the event together. Exactly 5 bookings succeed and 45 get `SOLD_OUT`. In a test with the `lockForUpdate()` removed, the same race produced **12 bookings for 5 seats**. The CHECK constraint did not catch that, because each process wrote back the value it had read (a lost update). Only the lock prevents it.
+
+### Holds expire, even if the scheduler is down
+
+A hold lasts 10 minutes. Lapsed holds are released **lazily**, inside the hold, pay, cancel and webhook flows, while those flows hold the event lock. The `ReleaseExpiredHolds` job runs every minute as a recovery sweep. It is a unique job, uses `withoutOverlapping`, processes bookings in batches with `chunkById`, and runs a short transaction per booking. Seats are restored only on a status transition that is re-checked under the lock, so each hold's seats are restored **exactly once**.
+
+### Idempotency: one booking per `Idempotency-Key`
+
+The database decides whether a request can proceed. Redis is only a shortcut.
+
+1. **Claim:** the middleware inserts a row into `idempotency_records`, which has a unique index on `(user_id, scope, key)`. If the insert succeeds, this request owns the key.
+2. **Key already exists:**
+   - completed, same payload hash: the stored response is replayed with the header `Idempotent-Replayed: true`
+   - different payload hash: **409** `IDEMPOTENCY_KEY_REUSED`
+   - still processing, lease not expired: **409** `REQUEST_IN_PROGRESS`
+   - still processing, lease expired (the owner crashed): a single compare-and-set `UPDATE … WHERE owner_token = :seen AND locked_until <= now` makes exactly one contender the new owner
+3. **Completion:** the stored response is written only `WHERE owner_token = :mine`. A request that lost ownership cannot overwrite the result.
+4. **Final guard:** the `unique(user_id, idempotency_key)` index on bookings. Even when a takeover re-runs a request that had already committed its booking, there can be only one booking.
+
+### Payments: no double charge, exactly-once webhooks
+
+- **One row per payment attempt.** Two unique generated columns allow at most one *successful* payment and at most one *in-flight* attempt per booking (MySQL has no partial unique indexes, so generated columns do that job). Calling `/pay` again while an attempt is pending reuses it.
+- **The provider deduplicates by our idempotency key**, so a retried charge returns the same transaction.
+- **Webhook checks:**
+  - an HMAC over the raw request body, with a timestamp tolerance, compared with `hash_equals`
+  - the `processed_webhooks` table, which stops duplicate deliveries
+  - an exact check of the amount and currency
+- **A webhook acts only on the attempt named by its own transaction ID.** A delayed success for an earlier, failed attempt is refunded and never touches the booking or a newer attempt.
+- **A late success**, after the hold lapsed, is refunded. The booking is not confirmed, and its released seats are never allocated to it again.
+
+### No data leaks
+
+- Policies return **404** for another user's booking or report, which hides that it exists. Bookings are always queried through `$user->bookings()`.
+- Models only list user-editable fields in `#[Fillable]`. Roles, inventory, statuses and ownership are written only by services.
+- Posters are stored on the private disk under random names and served only through temporary signed URLs. Uploads are validated by their actual content, not the client's MIME type.
+- Logs record IDs only, never tokens, passwords, signatures or payloads. Every response carries an `X-Request-Id` for tracing.
+- Startup checks stop the web server, queue workers and the scheduler from starting without `APP_KEY`, the database and Redis settings, or `PAYMENT_WEBHOOK_SECRET`.
+
+### Caching
+
+- **Public listing:** each page is cached under a key made of a version number and the normalised filters. Publishing or editing an event bumps the version. **Availability is never cached**: it is read live, in one query for the whole page. A test asserts the query count: 4 when the cache is cold, 1 when it is warm, whatever the page size.
+- **Admin stats:** stored in Redis and rebuilt under an atomic `Cache::lock`. They are invalidated after commit whenever a booking is confirmed or cancelled, or a refund is requested.
+  - **Tickets sold** is the total quantity of *confirmed* bookings.
+  - **Revenue** is the total of *succeeded* payments, so refunds are excluded.
+
+## Architecture
+
+```
+app/
+  Enums/          Role, EventStatus, BookingStatus, PaymentStatus (with transition rules), ...
+  DTOs/           readonly input objects (HoldTicketsData, CreateEventData, WebhookPayload, ...)
+  ValueObjects/   Money (integer paise; property-hook formatter)
+  Services/       BookingService, PaymentService, WebhookService, RefundService,
+                  IdempotencyService, EventService, EventListingService, WaitlistService, StatsService
+  Http/           thin controllers, Form Requests, API Resources, middleware
+  Policies/       EventPolicy, BookingPolicy, ReportExportPolicy
+  Events/ Listeners/   domain events dispatched after commit; email, waitlist, cache invalidation
+  Jobs/           provider simulation, refunds, hold sweep, waitlist, CSV reports
+```
+
+Controllers validate input, build a DTO, call a service and return a resource. Every business rule lives in exactly one service.
+
+**Modern PHP worth pointing at:**
+
+| Feature | Where |
 |---|---|
-| Inventory never negative or above capacity | `CHECK (available_seats >= 0 AND available_seats <= total_seats)` |
-| One booking per user and Idempotency-Key | `unique(user_id, idempotency_key)` |
-| At most one **successful** payment per booking | Unique generated column `success_guard` |
-| At most one **in-flight** payment attempt per booking | Unique generated column `pending_guard` |
-| A webhook event is processed once | `unique(provider_event_id)` |
-| One waitlist entry per user per event | `unique(event_id, user_id)` |
+| Backed enums with `match` | `BookingStatus::canTransitionTo()` |
+| Readonly DTO classes | `app/DTOs/*` |
+| Property hook | `Money::$formatted` (a virtual property; `Money` isn't a `readonly class` because hooked properties can't be readonly) |
+| Pipe operator (PHP 8.5) | `IdempotencyService::hashPayload()` |
+| First-class callables | `GenerateSalesReport` (`$this->toRow(...)`) |
+| `declare(strict_types=1)` | every file, enforced by Pint |
 
-**Mass assignment:** models only make user-editable fields fillable (`#[Fillable]`). Roles, inventory, statuses and ownership are system-managed and written only by service classes.
+## Testing
+
+```bash
+make test        # everything (unit, feature, concurrency), on MySQL
+make test-fast   # skips the multi-process concurrency group
+make ci          # Pint + Larastan + composer audit + tests: the same checks as CI
+```
+
+- **186 tests.** They run on MySQL, never SQLite, because locking behaviour has to be tested on the real database.
+- **Concurrency tests** (`tests/Concurrency`) spawn real PHP processes through Laravel's `Concurrency` process driver, and every process waits for a shared start time. They use `DatabaseTruncation` instead of `RefreshDatabase`, because data held inside an uncommitted transaction is invisible to other processes.
+- The inventory invariant `available + held/sold = total` is asserted after every booking flow.
+
+CI (`.github/workflows/ci.yml`) runs the same checks against MySQL 8.4 and Redis services. It is not connected to a remote repository yet; `make ci` runs it locally.
+
+## Demo script
+
+```bash
+php artisan demo:stampede --seats=5 --concurrency=50   # no overselling under real concurrency
+php artisan demo:webhook {payment} --replay            # duplicate delivery: processed once
+php artisan demo:webhook {payment} --tamper            # 401 INVALID_SIGNATURE
+php artisan demo:webhook {payment} --wrong-amount      # 422 AMOUNT_MISMATCH
+php artisan demo:webhook {failed-attempt} --status=succeeded   # stale attempt: refunded, booking untouched
+php artisan demo:expire-hold {booking}                 # lapse a hold now (late payment, then refund)
+php artisan demo:failed-job                            # retries with backoff, then failed_jobs
+php artisan demo:failed-job --recover && php artisan queue:retry all
+```
+
+Prefix each command with `./vendor/bin/sail` (or use `make shell`).

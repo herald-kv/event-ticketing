@@ -1,6 +1,6 @@
 # Event Ticketing: Implementation Plan (approved)
 
-> **Status:** Plan approved 2026-12-14, with the clarifications below. First demo Dec 15, final deadline before Dec 18, 2026.
+> **Status:** All phases (P0 to P10) implemented and committed on 2026-12-14. 186 tests passing on MySQL. First demo Dec 15, final deadline before Dec 18, 2026.
 > **Scope:** quantity-based ticketing. There is **no** individual seat selection, and no BookMyShow-style seat locking.
 > **Rule for every phase:** implement, test, run Pint, PHPStan and the tests, smoke-test the API, update the README, commit.
 
@@ -351,18 +351,18 @@ An operation that only knows a booking or payment ID first reads it *without* a 
 ---
 
 ## 13. Security checklist
-- [ ] Sanctum auth, token listing and revocation scoped to `$user->tokens()`
-- [ ] Registration always creates an **attendee**. `role` is never fillable. Organiser and admin accounts come **only from the seeder**.
-- [ ] `EnsureRole` middleware for broad access, Policies for ownership (Event, Booking, ReportExport)
-- [ ] IDOR: bookings always loaded via `$user->bookings()`; non-owners get 404
-- [ ] Rate limiters: `login`, `bookings`, `public`
-- [ ] Explicit `$fillable` and `preventSilentlyDiscardingAttributes`
-- [ ] Uploads: `File::image()->types(['jpg','png','webp'])->max(2048)` (finfo checks the real content), private disk, random filenames, streamed through a `signed` route
-- [ ] Webhook: raw-body HMAC, `hash_equals`, timestamp tolerance, `processed_webhooks` replay guard
-- [ ] Logs carry **IDs only**: never tokens, passwords, signatures, secrets or payment payloads. Request-ID context is added via `Log::shareContext`.
-- [ ] Startup checks: the app fails to boot outside tests without `PAYMENT_WEBHOOK_SECRET`, `APP_KEY` and the DB and Redis settings
-- [ ] Consistent JSON error rendering in `bootstrap/app.php`
-- [ ] Failed jobs: the `failed_jobs` table, `failed()` hooks, retries demonstrated
+- [x] Sanctum auth, token listing and revocation scoped to `$user->tokens()`
+- [x] Registration always creates an **attendee**. `role` is never fillable. Organiser and admin accounts come **only from the seeder**.
+- [x] `EnsureRole` middleware for broad access, Policies for ownership (Event, Booking, ReportExport)
+- [x] IDOR: bookings always loaded via `$user->bookings()`; non-owners get 404
+- [x] Rate limiters: `login`, `bookings`, `public`
+- [x] Explicit `$fillable` and `preventSilentlyDiscardingAttributes`
+- [x] Uploads: `File::image()->types(['jpg','png','webp'])->max(2048)` (finfo checks the real content), private disk, random filenames, streamed through a `signed` route
+- [x] Webhook: raw-body HMAC, `hash_equals`, timestamp tolerance, `processed_webhooks` replay guard
+- [x] Logs carry **IDs only**: never tokens, passwords, signatures, secrets or payment payloads. Request-ID context is added via `Log::shareContext`.
+- [x] Startup checks: the app fails to boot outside tests without `PAYMENT_WEBHOOK_SECRET`, `APP_KEY` and the DB and Redis settings
+- [x] Consistent JSON error rendering in `bootstrap/app.php`
+- [x] Failed jobs: the `failed_jobs` table, `failed()` hooks, retries demonstrated
 
 ---
 
@@ -460,9 +460,9 @@ No assignment requirement is dropped; this ordering only schedules the work.
 ### P4d: Concurrency proof 🔴 (~1.5h, depends on P4a, re-run after P4b and P4c)
 - [x] `php artisan demo:stampede {event} --concurrency=50`: **separate processes** (`Concurrency` facade, process driver), one attendee per process, a shared start-time barrier; prints a success/failure table, remaining seats and the invariant check
 - [x] Pest `->group('concurrency')` using `DatabaseTruncation` (**not** `RefreshDatabase`, whose uncommitted transaction other processes can't see):
-  - [ ] 5 seats, 50 processes: exactly 5 succeed, 45 get `SOLD_OUT`, `available_seats = 0`, the invariant holds
-  - [ ] N processes with the same `Idempotency-Key`: exactly one booking
-  - [ ] Concurrent `/pay` and expiry: a consistent final state
+  - [x] 5 seats, 50 processes: exactly 5 succeed, 45 get `SOLD_OUT`, `available_seats = 0`, the invariant holds
+  - [x] N processes with the same `Idempotency-Key`: exactly one booking
+  - [x] Concurrent `/pay` and expiry: a consistent final state
 
 ### P5: Waitlist 🟠 (~1h, depends on P4c)
 - [x] Join and leave, `NotifyWaitlistEntries` job, `SeatsAvailableNotification` (§10)
@@ -487,8 +487,8 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Security test sweep (§13)
 
 ### P10: CI and docs 🟢 (~1h, depends on all)
-- [ ] Full CI pipeline (including the concurrency group against MySQL), caching, status badge
-- [ ] README: setup, architecture, locking, idempotency and payment write-ups, demo credentials, `.http` collection
+- [x] Full CI pipeline (including the concurrency group against MySQL) and Composer caching. Status badge waits for a remote repository (CI is local-only for now)
+- [x] README: setup, architecture, locking, idempotency and payment write-ups, demo credentials, `.http` collection
 
 ---
 

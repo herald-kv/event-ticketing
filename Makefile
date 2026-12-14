@@ -39,8 +39,14 @@ reset: ## DESTRUCTIVE: drop all tables, re-migrate and re-seed
 	@read -p "This drops ALL data. Type 'yes' to continue: " ans && [ "$$ans" = "yes" ]
 	$(SAIL) artisan migrate:fresh --seed --force
 
-test: ## Run the test suite (MySQL)
+test: ## Run the whole test suite (MySQL), including multi-process concurrency tests
 	$(SAIL) artisan test
+
+test-fast: ## Run tests without the multi-process concurrency group
+	$(SAIL) artisan test --exclude-group=concurrency
+
+stampede: ## Demo: 50 concurrent processes race for 5 seats
+	$(SAIL) artisan demo:stampede --seats=5 --concurrency=50
 
 lint: ## Check formatting
 	$(SAIL) bin pint --test
