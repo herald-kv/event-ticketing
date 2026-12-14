@@ -417,13 +417,13 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] `make setup`: sail up, composer install, key generation if missing, `migrate` (**not** fresh), idempotent seed, then print the commands for the queue worker and scheduler. `make reset` is the explicitly destructive rebuild.
 
 ### P1: Domain and database 🔴 (~2h, depends on P0)
-- [ ] Enums (§5) with transition tests
-- [ ] Migrations with every constraint and index (§4), including the CHECK and the generated guard columns
-- [ ] Models: casts, relationships, explicit `$fillable`, `$hidden`
-- [ ] `Money` value object
-- [ ] Factories for all models
-- [ ] Seeders (§15)
-- [ ] Tests: enum transitions, CHECK constraint rejects negative inventory, payment guard columns reject a second success or a second pending attempt
+- [x] Enums (§5) with transition tests
+- [x] Migrations with every constraint and index (§4), including the CHECK and the generated guard columns
+- [x] Models: casts, relationships, explicit `$fillable`, `$hidden`
+- [x] `Money` value object
+- [x] Factories for all models
+- [x] Seeders (§15)
+- [x] Tests: enum transitions, CHECK constraint rejects negative inventory, payment guard columns reject a second success or a second pending attempt
 
 ### P2: Auth and roles 🔴 (~1h, depends on P1)
 - [ ] Register (always attendee), login (throttled), logout, `me`, list and revoke tokens

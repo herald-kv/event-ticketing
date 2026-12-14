@@ -67,4 +67,29 @@ CI (`.github/workflows/ci.yml`) runs the same checks against MySQL 8.4 and Redis
 
 ## Demo credentials
 
-Added in Phase 1.
+Created by `make setup` (the seeder is idempotent). **Demo-only passwords. Never use these anywhere real.**
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@event-ticketing.test` | `password` |
+| Organiser | `organiser1@event-ticketing.test`, `organiser2@event-ticketing.test` | `password` |
+| Attendee | `attendee1@event-ticketing.test` … `attendee20@event-ticketing.test` | `password` |
+
+Public registration always creates an **attendee**. Organiser and admin accounts exist only through the seeder.
+
+Seeded events include published and draft events, a past event, one starting within 24 hours (cancellation window closed), a **5-seat event for the stampede demo**, and a genuinely sold-out event (for the waitlist).
+
+## Data model
+
+Money is stored as integer **paise** (`price_paise`, `amount_paise`) and is never a float. The `Money` value object formats it, for example `₹1,499.00`.
+
+| Guarantee | Enforced by |
+|---|---|
+| Inventory never negative or above capacity | `CHECK (available_seats >= 0 AND available_seats <= total_seats)` |
+| One booking per user and Idempotency-Key | `unique(user_id, idempotency_key)` |
+| At most one **successful** payment per booking | Unique generated column `success_guard` |
+| At most one **in-flight** payment attempt per booking | Unique generated column `pending_guard` |
+| A webhook event is processed once | `unique(provider_event_id)` |
+| One waitlist entry per user per event | `unique(event_id, user_id)` |
+
+**Mass assignment:** models only make user-editable fields fillable (`#[Fillable]`). Roles, inventory, statuses and ownership are system-managed and written only by service classes.
