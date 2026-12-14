@@ -20,6 +20,7 @@ Route::post('/register', [AuthController::class, 'register'])->middleware('throt
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
 
 Route::middleware('throttle:public')->group(function (): void {
+    Route::get('/events', [PublicEventController::class, 'index'])->name('events.index');
     Route::get('/events/{event}', [PublicEventController::class, 'show'])->whereNumber('event')->name('events.show');
 });
 

@@ -469,8 +469,8 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: can join only when sold out; duplicate join gets 409; FIFO order; released quantity N notifies N entries; a re-dispatched job doesn't notify anyone twice; a notification doesn't reserve a seat
 
 ### P6: Public listing 🟠 (~1.5h, depends on P3 and P4a)
-- [ ] Filters, pagination, cache key and version, single-query availability merge, rate limiter (§11)
-- [ ] Tests: only published and upcoming events; filters; availability is fresh after a hold despite the cache; query count stays constant regardless of page size; 429 when throttled
+- [x] Filters, pagination, cache key and version, single-query availability merge, rate limiter (§11)
+- [x] Tests: only published and upcoming events; filters; availability is fresh after a hold despite the cache; query count stays constant regardless of page size; 429 when throttled
 
 ### P7: Stats and email 🟠 (~1h, depends on P4b)
 - [ ] `StatsService`, the endpoint, Redis cache with `Cache::lock` rebuild, `InvalidateStatsCache` listener (§12)
