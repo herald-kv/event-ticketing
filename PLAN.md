@@ -458,8 +458,8 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: expiry restores seats once; lazy expiry frees seats with no scheduler; cancel; duplicate cancel; 24h boundary (exactly 24h passes, 24h − 1s fails); pay vs expire race; inventory invariant holds after every flow
 
 ### P4d: Concurrency proof 🔴 (~1.5h, depends on P4a, re-run after P4b and P4c)
-- [ ] `php artisan demo:stampede {event} --concurrency=50`: **separate processes** (`Concurrency` facade, process driver), one attendee per process, a shared start-time barrier; prints a success/failure table, remaining seats and the invariant check
-- [ ] Pest `->group('concurrency')` using `DatabaseTruncation` (**not** `RefreshDatabase`, whose uncommitted transaction other processes can't see):
+- [x] `php artisan demo:stampede {event} --concurrency=50`: **separate processes** (`Concurrency` facade, process driver), one attendee per process, a shared start-time barrier; prints a success/failure table, remaining seats and the invariant check
+- [x] Pest `->group('concurrency')` using `DatabaseTruncation` (**not** `RefreshDatabase`, whose uncommitted transaction other processes can't see):
   - [ ] 5 seats, 50 processes: exactly 5 succeed, 45 get `SOLD_OUT`, `available_seats = 0`, the invariant holds
   - [ ] N processes with the same `Idempotency-Key`: exactly one booking
   - [ ] Concurrent `/pay` and expiry: a consistent final state
