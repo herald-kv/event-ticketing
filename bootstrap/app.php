@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureIdempotency;
 use App\Http\Middleware\EnsureRole;
 use Illuminate\Auth\AuthenticationException;
@@ -23,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->api(prepend: [AssignRequestId::class]);
+
         $middleware->alias([
             'role' => EnsureRole::class,
             'idempotent' => EnsureIdempotency::class,

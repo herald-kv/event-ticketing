@@ -482,9 +482,9 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: admin only; only the creator can download; only when ready; a failure sets `failed`
 
 ### P9: Hardening 🟢 (~1.5h, depends on P3)
-- [ ] Poster: content-based validation, size limits, signature and expiry verification tests
-- [ ] Logging audit (no sensitive data), failed-job demo (`queue:failed`, `queue:retry`)
-- [ ] Security test sweep (§13)
+- [x] Poster: content-based validation, size limits, signature and expiry verification tests
+- [x] Logging audit (no sensitive data), failed-job demo (`queue:failed`, `queue:retry`)
+- [x] Security test sweep (§13)
 
 ### P10: CI and docs 🟢 (~1h, depends on all)
 - [ ] Full CI pipeline (including the concurrency group against MySQL), caching, status badge
