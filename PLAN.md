@@ -444,12 +444,12 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: hold OK; sold out; invalid quantity; unpublished or past event; same key replays; same key with different payload gets 409; stale-processing takeover; lost ownership doesn't overwrite; another user's booking gets 404
 
 ### P4b: Payments and webhook 🔴 (~2.5h, depends on P4a)
-- [ ] `payments` attempts, `/pay`, `FakePaymentProviderJob` with `fake_provider_charges`
-- [ ] `VerifyWebhookSignature` and `WebhookService` (§8)
-- [ ] `BookingConfirmed`, then the queued `BookingConfirmedMail`
-- [ ] `RefundPaymentJob`
-- [ ] `demo:webhook {payment} --replay|--tamper|--wrong-amount|--stale-attempt`
-- [ ] Tests: valid webhook; invalid HMAC; old timestamp; duplicate webhook; duplicate `/pay` reuses the attempt; provider retry doesn't charge twice; wrong amount; late success becomes `refund_pending`; delayed success on a failed attempt doesn't touch the newer attempt or the booking; no duplicate confirmation
+- [x] `payments` attempts, `/pay`, `FakePaymentProviderJob` with `fake_provider_charges`
+- [x] `VerifyWebhookSignature` and `WebhookService` (§8)
+- [x] `BookingConfirmed`, then the queued `BookingConfirmedMail`
+- [x] `RefundPaymentJob`
+- [x] `demo:webhook {payment} --replay|--tamper|--wrong-amount|--stale-attempt`
+- [x] Tests: valid webhook; invalid HMAC; old timestamp; duplicate webhook; duplicate `/pay` reuses the attempt; provider retry doesn't charge twice; wrong amount; late success becomes `refund_pending`; delayed success on a failed attempt doesn't touch the newer attempt or the booking; no duplicate confirmation
 
 ### P4c: Expiry and cancellation 🔴 (~1.5h, depends on P4a)
 - [ ] `ReleaseExpiredHolds` (`ShouldBeUnique`, tries, backoff, `chunkById(100)`, a transaction per booking), scheduled `everyMinute()->withoutOverlapping()`

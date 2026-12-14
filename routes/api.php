@@ -8,6 +8,9 @@ use App\Http\Controllers\Bookings\BookingController;
 use App\Http\Controllers\Events\OrganiserEventController;
 use App\Http\Controllers\Events\PosterController;
 use App\Http\Controllers\Events\PublicEventController;
+use App\Http\Controllers\Payments\PaymentController;
+use App\Http\Controllers\Payments\PaymentWebhookController;
+use App\Http\Middleware\VerifyWebhookSignature;
 use Illuminate\Support\Facades\Route;
 
 // --- Public -----------------------------------------------------------------
@@ -20,6 +23,10 @@ Route::middleware('throttle:public')->group(function (): void {
 
 Route::get('/posters/{event}', [PosterController::class, 'show'])
     ->whereNumber('event')->middleware('signed')->name('posters.show');
+
+// Payment provider callbacks: authenticated by HMAC signature, not by a user token.
+Route::post('/webhooks/payments', PaymentWebhookController::class)
+    ->middleware(['throttle:webhooks', VerifyWebhookSignature::class])->name('webhooks.payments');
 
 // --- Authenticated ----------------------------------------------------------
 Route::middleware('auth:sanctum')->group(function (): void {
@@ -43,5 +50,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/bookings/{booking}', [BookingController::class, 'show'])->whereNumber('booking')->name('bookings.show');
         Route::post('/bookings', [BookingController::class, 'store'])
             ->middleware(['throttle:bookings', 'idempotent'])->name('bookings.store');
+        Route::post('/bookings/{booking}/pay', [PaymentController::class, 'store'])
+            ->whereNumber('booking')->middleware('throttle:bookings')->name('bookings.pay');
     });
 });
