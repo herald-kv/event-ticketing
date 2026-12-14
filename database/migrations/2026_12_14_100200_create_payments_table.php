@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -27,16 +28,13 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['booking_id', 'attempt_no']);
-
-            // MySQL has no partial unique indexes. These generated columns are NULL
-            // unless the row is in the guarded state, and NULLs never collide, so:
-            //   - at most ONE succeeded payment per booking (no double charge)
-            //   - at most ONE pending (in-flight) attempt per booking
-            $table->unsignedBigInteger('success_guard')->nullable()
-                ->storedAs("IF(status = 'succeeded', booking_id, NULL)")->unique();
-            $table->unsignedBigInteger('pending_guard')->nullable()
-                ->storedAs("IF(status = 'pending', booking_id, NULL)")->unique();
         });
+
+        // Partial unique indexes: only rows in the guarded state take part, so
+        //   - at most ONE succeeded payment per booking (no double charge)
+        //   - at most ONE pending (in-flight) attempt per booking
+        DB::statement("CREATE UNIQUE INDEX payments_one_success_per_booking ON payments (booking_id) WHERE status = 'succeeded'");
+        DB::statement("CREATE UNIQUE INDEX payments_one_pending_per_booking ON payments (booking_id) WHERE status = 'pending'");
     }
 
     public function down(): void

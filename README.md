@@ -13,11 +13,11 @@ Booking is **quantity-based**: a request for 2 tickets reserves 2 seats from the
 |---|---|
 | PHP | 8.5.13 (Sail runtime `8.5`) |
 | Laravel | 13.46 |
-| MySQL | 8.4.13 LTS |
+| PostgreSQL | 18.7 |
 | Redis | 7.4.12 (cache, queue, sessions, locks) |
 | Auth | Laravel Sanctum (API tokens) |
 | Mail | Mailpit |
-| Tests | Pest 4.7 (PHPUnit 12.5), on MySQL |
+| Tests | Pest 4.7 (PHPUnit 12.5), on PostgreSQL |
 | Quality | Pint 1.32 (strict types enforced), Larastan 3.16 (level 6), `composer audit` |
 
 ## Setup
@@ -32,7 +32,7 @@ This one command does the following:
 - copies `.env.example` to `.env`
 - installs dependencies
 - generates the app key and the webhook secret if they are missing
-- starts the containers and waits for MySQL
+- starts the containers and waits for PostgreSQL
 - validates the environment
 - runs migrations and seeds the demo data
 
@@ -116,7 +116,7 @@ The **event row is the serialisation point**: the hold, expiry, cancellation, pa
 
 A database `CHECK (available_seats >= 0 AND available_seats <= total_seats)` is the last line of defence.
 
-> **The proof.** `php artisan demo:stampede --seats=5 --concurrency=50` launches 50 separate PHP processes, each with its own MySQL connection, and they all hit the event together. Exactly 5 bookings succeed and 45 get `SOLD_OUT`. In a test with the `lockForUpdate()` removed, the same race produced **12 bookings for 5 seats**. The CHECK constraint did not catch that, because each process wrote back the value it had read (a lost update). Only the lock prevents it.
+> **The proof.** `php artisan demo:stampede --seats=5 --concurrency=50` launches 50 separate PHP processes, each with its own PostgreSQL connection, and they all hit the event together. Exactly 5 bookings succeed and 45 get `SOLD_OUT`. In a test with the `lockForUpdate()` removed, the same race produced **12 to 13 bookings for 5 seats**. The CHECK constraint did not catch that, because each process wrote back the value it had read (a lost update). Only the lock prevents it.
 
 ### Holds expire, even if the scheduler is down
 
@@ -137,7 +137,7 @@ The database decides whether a request can proceed. Redis is only a shortcut.
 
 ### Payments: no double charge, exactly-once webhooks
 
-- **One row per payment attempt.** Two unique generated columns allow at most one *successful* payment and at most one *in-flight* attempt per booking (MySQL has no partial unique indexes, so generated columns do that job). Calling `/pay` again while an attempt is pending reuses it.
+- **One row per payment attempt.** Two partial unique indexes (`UNIQUE (booking_id) WHERE status = 'succeeded'`, and the same for `'pending'`) allow at most one *successful* payment and at most one *in-flight* attempt per booking. Calling `/pay` again while an attempt is pending reuses it.
 - **The provider deduplicates by our idempotency key**, so a retried charge returns the same transaction.
 - **Webhook checks:**
   - an HMAC over the raw request body, with a timestamp tolerance, compared with `hash_equals`
@@ -192,16 +192,16 @@ Controllers validate input, build a DTO, call a service and return a resource. E
 ## Testing
 
 ```bash
-make test        # everything (unit, feature, concurrency), on MySQL
+make test        # everything (unit, feature, concurrency), on PostgreSQL
 make test-fast   # skips the multi-process concurrency group
 make ci          # Pint + Larastan + composer audit + tests: the same checks as CI
 ```
 
-- **186 tests.** They run on MySQL, never SQLite, because locking behaviour has to be tested on the real database.
+- **196 tests.** They run on PostgreSQL, never SQLite, because locking behaviour has to be tested on the real database.
 - **Concurrency tests** (`tests/Concurrency`) spawn real PHP processes through Laravel's `Concurrency` process driver, and every process waits for a shared start time. They use `DatabaseTruncation` instead of `RefreshDatabase`, because data held inside an uncommitted transaction is invisible to other processes.
 - The inventory invariant `available + held/sold = total` is asserted after every booking flow.
 
-CI (`.github/workflows/ci.yml`) runs the same checks against MySQL 8.4 and Redis services. It is not connected to a remote repository yet; `make ci` runs it locally.
+CI (`.github/workflows/ci.yml`) runs the same checks against PostgreSQL 18 and Redis services. It is not connected to a remote repository yet; `make ci` runs it locally.
 
 ## Demo console
 

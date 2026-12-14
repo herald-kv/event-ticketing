@@ -37,7 +37,7 @@ Then:
 | 2 | Bookings panel | *Pay* | 202. The worker terminal runs the provider job, the booking turns **confirmed**, and Mailpit receives the email. |
 | 3 | Same booking | *Replay webhook*, *Tampered webhook*, *Wrong amount* | `duplicate` ×2 (exactly-once), 401 `INVALID_SIGNATURE`, 422 `AMOUNT_MISMATCH`. The provider's requests are signed with HMAC on the server; the browser never sees the secret. |
 | 4 | **Stampede** tab | *Run in browser* (5 seats, 50 attempts) | The grid shows 5 green and 45 red, and the invariant holds. "50 real HTTP requests, each with its own token and idempotency key." |
-| 5 | Same tab | *Run on server* | 50 separate PHP processes, each with its own MySQL connection: again exactly 5. "Without `lockForUpdate()` the same race booked 12 tickets for 5 seats." |
+| 5 | Same tab | *Run on server* | 50 separate PHP processes, each with its own PostgreSQL connection: again exactly 5. "Without `lockForUpdate()` the same race booked 12 to 13 tickets for 5 seats." |
 | 6 | Switch to **Attendee 2**, event #4, **Book** | *Hold*, then *Pay → provider declines* twice, then *Provider: payment #N succeeded after all* | `stale_attempt_refunded`: a late success for an old attempt is refunded and never confirms the booking or touches the newer attempt. |
 | 7 | Hold again, then *Expire hold now* | | The booking reads **expired** and its seats return. Paying now gives `HOLD_EXPIRED`; a success that arrives late is refunded. |
 | 8 | Switch to **Attendee 3**, select **#14 Sold out**, **Waitlist** tab | *Join waitlist* → *Free a seat* | Another attendee cancels, and Mailpit receives **"Seats available"** for attendee3. The notification doesn't reserve the seat. |
@@ -71,7 +71,7 @@ Seeded event ids (after a fresh seed):
 
 | Id | Event |
 |---|---|
-| 4 | Laravel Meetup (organiser1) |
+| 4 | owned by organiser1 (title is random) |
 | 6 | owned by organiser2 |
 | 12 | Tonight (inside the 24h window) |
 | 13 | Stampede Demo, 5 seats |
@@ -86,9 +86,9 @@ Show `README.md`, section "How the guarantees are enforced", and `git log --onel
 
 ## 2. Quality gates (1 min)
 ```bash
-make ci        # Pint, Larastan level 6, composer audit, 186 tests on MySQL (~60s)
+make ci        # Pint, Larastan level 6, composer audit, 196 tests on PostgreSQL (~60s)
 ```
-Talking point: the tests run on **MySQL, not SQLite**, because locking can only be tested on the real database.
+Talking point: the tests run on **PostgreSQL, not SQLite**, because locking can only be tested on the real database.
 
 ## 3. Auth and roles (1 min)
 ```bash
@@ -205,6 +205,7 @@ art demo:failed-job --recover && art queue:retry all        # terminal 2: DONE
 
 ## Questions to expect
 - **Why lock the event row rather than use an atomic `UPDATE … WHERE available >= n`?** An atomic decrement also works for the counter. But the lock also serialises expiry, cancellation, confirmation and capacity changes, which have to read and write several rows consistently.
+- **Why PostgreSQL?** Real partial unique indexes (`UNIQUE (booking_id) WHERE status = 'succeeded'`) express "one successful payment per booking" directly, and `SELECT … FOR UPDATE` row locks work the same way. One Postgres-specific detail: a failed INSERT aborts the surrounding transaction, so inserts that may hit a unique key on purpose (webhook dedup, idempotency claim) run inside a savepoint.
 - **Redis down?** Correctness doesn't depend on Redis. The idempotency lock is only a shortcut; the database decides.
 - **Seat selection?** Out of scope by design. It would need a seats table, locking the chosen seat rows in id order, and the same hold, expiry and webhook flow.
 - **Scaling?** Event-row contention only happens per event. Hot events could use sharded counters or a queue-based reservation system.

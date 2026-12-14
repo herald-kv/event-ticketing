@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Cache;
  * - tickets_sold: SUM(quantity) of CONFIRMED bookings.
  * - revenue: SUM(amount) of SUCCEEDED payments. Refunded and refund-pending payments
  *   are excluded, so a cancelled confirmed booking drops out of revenue. The
- *   success_guard unique index means a booking can contribute at most once.
+ *   one-success-per-booking unique index means a booking can contribute at most once.
  * - refunded: informational, refund_pending + refunded.
  *
  * Cached in Redis and invalidated by listeners whenever a booking or payment changes.

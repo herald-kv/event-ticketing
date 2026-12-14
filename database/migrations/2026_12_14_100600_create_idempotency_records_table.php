@@ -15,7 +15,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('scope', 100);
             $table->string('key', 100);
-            $table->char('request_hash', 64);
+            $table->string('request_hash', 64); // varchar: Postgres pads char(n) with spaces
             $table->string('status', 20);
             // Which request currently owns the key. Changed only by compare-and-set.
             $table->char('owner_token', 36);

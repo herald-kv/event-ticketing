@@ -19,9 +19,9 @@ final class EnvironmentValidator
      */
     private const array REQUIRED = [
         'app.key' => 'APP_KEY',
-        'database.connections.mysql.host' => 'DB_HOST',
-        'database.connections.mysql.database' => 'DB_DATABASE',
-        'database.connections.mysql.username' => 'DB_USERNAME',
+        'database.connections.pgsql.host' => 'DB_HOST',
+        'database.connections.pgsql.database' => 'DB_DATABASE',
+        'database.connections.pgsql.username' => 'DB_USERNAME',
         'database.redis.default.host' => 'REDIS_HOST',
         'services.payments.webhook_secret' => 'PAYMENT_WEBHOOK_SECRET',
     ];

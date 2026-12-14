@@ -1,6 +1,6 @@
 # Event Ticketing: Implementation Plan (approved)
 
-> **Status:** All phases (P0 to P10) implemented and committed on 2026-12-14. 186 tests passing on MySQL. First demo Dec 15, final deadline before Dec 18, 2026.
+> **Status:** All phases (P0 to P10) implemented and committed on 2026-12-14. 196 tests passing on PostgreSQL (switched from MySQL 8.4 on 2026-12-14). First demo Dec 15, final deadline before Dec 18, 2026.
 > **Scope:** quantity-based ticketing. There is **no** individual seat selection, and no BookMyShow-style seat locking.
 > **Rule for every phase:** implement, test, run Pint, PHPStan and the tests, smoke-test the API, update the README, commit.
 
@@ -30,12 +30,12 @@ A backend ticketing platform:
 |---|---|
 | Framework | Laravel 13 |
 | PHP | 8.5.x (local CLI 8.5.13; Sail uses the latest 8.5 patch) |
-| Database | MySQL 8.4 LTS |
+| Database | PostgreSQL 18 |
 | Cache / Queue | Redis |
 | Auth | Laravel Sanctum |
 | Docker | Laravel Sail |
 | Mail | Mailpit |
-| Tests | Pest, against **MySQL** (never SQLite) |
+| Tests | Pest, against **PostgreSQL** (never SQLite) |
 | Quality | Pint (enforces strict types), Larastan level 6+, `composer audit` |
 | CI | GitHub Actions |
 
@@ -100,7 +100,7 @@ users 1─* idempotency_records
 | **users** | id, name, email (unique), password, role, timestamps |
 | **events** | id, organiser_id, title, venue, starts_at, total_seats, available_seats, price_paise, currency (default `INR`), status, poster_path (nullable), published_at (nullable), timestamps |
 | **bookings** | id, user_id, event_id, quantity, status, amount_paise, currency, hold_expires_at, idempotency_key, confirmed_at, cancelled_at, expired_at, timestamps |
-| **payments** | id, booking_id, attempt_no, idempotency_key, provider_transaction_id (nullable), amount_paise, currency, status, paid_at, failed_at, refunded_at, timestamps, plus generated columns `success_guard` and `pending_guard` (see constraints) |
+| **payments** | id, booking_id, attempt_no, idempotency_key, provider_transaction_id (nullable), amount_paise, currency, status, paid_at, failed_at, refunded_at, timestamps, plus two partial unique indexes (see constraints) |
 | **processed_webhooks** | id, provider_event_id, payment_id (nullable), outcome, processed_at, timestamps |
 | **waitlist_entries** | id, event_id, user_id, notified_at (nullable), timestamps |
 | **report_exports** | id, admin_id, event_id, status, path (nullable), error (nullable), completed_at, timestamps |
@@ -119,8 +119,8 @@ users 1─* idempotency_records
 | payments | `unique(idempotency_key)` | A provider retry never creates a second charge |
 | payments | `unique(provider_transaction_id)` | No duplicate provider transactions |
 | payments | `unique(booking_id, attempt_no)` | Ordered attempts |
-| payments | `success_guard = IF(status='succeeded', booking_id, NULL)`, **unique** | At most **one successful payment per booking** (MySQL has no partial unique index, so a generated column stands in for one) |
-| payments | `pending_guard = IF(status='pending', booking_id, NULL)`, **unique** | At most **one in-flight attempt per booking** |
+| payments | partial unique index `(booking_id) WHERE status = 'succeeded'` | At most **one successful payment per booking** |
+| payments | partial unique index `(booking_id) WHERE status = 'pending'` | At most **one in-flight attempt per booking** |
 | processed_webhooks | `unique(provider_event_id)` | Duplicate-delivery guard |
 | waitlist_entries | `unique(event_id, user_id)`, index `(event_id, notified_at, id)` | No duplicate entries, FIFO lookup |
 | idempotency_records | `unique(user_id, scope, key)`, index `expires_at` | Database-level request deduplication |
@@ -221,8 +221,8 @@ An operation that only knows a booking or payment ID first reads it *without* a 
 
 ### Attempts
 - `payments` has **one row per attempt**. A booking can have several attempts, but:
-  - at most one `pending` attempt (`pending_guard` unique)
-  - at most one `succeeded` attempt (`success_guard` unique)
+  - at most one `pending` attempt (partial unique index)
+  - at most one `succeeded` attempt (partial unique index)
 - Calling `/pay` again while an attempt is pending returns that same attempt, with the same `idempotency_key`. There's no new charge.
 - A new attempt (`attempt_no + 1`, new key) is allowed only once the previous attempt is `failed`.
 
@@ -336,7 +336,7 @@ An operation that only knows a booking or payment ID first reads it *without* a 
 | Metric | Definition |
 |---|---|
 | `tickets_sold` | `SUM(bookings.quantity) WHERE status = 'confirmed'` |
-| `revenue_paise` | `SUM(payments.amount_paise) WHERE status = 'succeeded'`. Refunded and `refund_pending` payments are **excluded**. Cancelling a confirmed booking moves its payment to `refund_pending`, which removes it from revenue. `success_guard` ensures each booking counts at most once. |
+| `revenue_paise` | `SUM(payments.amount_paise) WHERE status = 'succeeded'`. Refunded and `refund_pending` payments are **excluded**. Cancelling a confirmed booking moves its payment to `refund_pending`, which removes it from revenue. The one-success-per-booking index ensures each booking counts at most once. |
 | `refunded_paise` (informational) | `SUM(amount_paise) WHERE status IN ('refund_pending','refunded')` |
 | per event | The same metrics, grouped by `event_id` |
 
@@ -405,15 +405,15 @@ Priorities: 🔴 critical for the Dec 15 demo · 🟠 right after the core flow 
 No assignment requirement is dropped; this ordering only schedules the work.
 
 ### P0: Setup and tooling 🔴 (~1.5h, no dependencies)
-- [x] Laravel 13 app, Sail with PHP 8.5 runtime, MySQL 8.4, Redis, Mailpit
+- [x] Laravel 13 app, Sail with PHP 8.5 runtime, PostgreSQL 18, Redis, Mailpit
 - [x] Confirm the versions of every dependency and record them in the README
 - [x] `php artisan install:api` (Sanctum)
-- [x] Redis for cache and queue (`after_commit => true`), MySQL `testing` database
+- [x] Redis for cache and queue (`after_commit => true`), PostgreSQL `testing` database
 - [x] `.env.example` and startup checks for required env variables
 - [x] `pint.json` (Laravel preset plus `declare_strict_types`)
 - [x] Larastan `phpstan.neon` (level 6+)
 - [x] `AppServiceProvider`: `preventLazyLoading`, `preventSilentlyDiscardingAttributes`, `preventAccessingMissingAttributes` (non-production)
-- [x] Basic CI: Pint `--test`, PHPStan, `composer audit`, Pest against MySQL and Redis services
+- [x] Basic CI: Pint `--test`, PHPStan, `composer audit`, Pest against PostgreSQL and Redis services
 - [x] `make setup`: sail up, composer install, key generation if missing, `migrate` (**not** fresh), idempotent seed, then print the commands for the queue worker and scheduler. `make reset` is the explicitly destructive rebuild.
 
 ### P1: Domain and database 🔴 (~2h, depends on P0)
@@ -487,13 +487,13 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Security test sweep (§13)
 
 ### P10: CI and docs 🟢 (~1h, depends on all)
-- [x] Full CI pipeline (including the concurrency group against MySQL) and Composer caching. Status badge waits for a remote repository (CI is local-only for now)
+- [x] Full CI pipeline (including the concurrency group against PostgreSQL) and Composer caching. Status badge waits for a remote repository (CI is local-only for now)
 - [x] README: setup, architecture, locking, idempotency and payment write-ups, demo credentials, `.http` collection
 
 ---
 
 ## 17. Testing strategy
-- Pest, **MySQL in Sail and in CI**. No SQLite anywhere.
+- Pest, **PostgreSQL in Sail and in CI**. No SQLite anywhere.
 - Regular feature tests use `RefreshDatabase`. Concurrency tests use `DatabaseTruncation` and real processes.
 - Time-sensitive rules use `Carbon::setTestNow` / `$this->travelTo()`.
 - Jobs: `Queue::fake()` for dispatch assertions, plus direct `handle()` tests for job logic.

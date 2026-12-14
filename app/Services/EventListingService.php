@@ -85,11 +85,11 @@ final class EventListingService
             ->with('organiser:id,name') // eager loaded: no N+1
             ->when($filters->from, fn (Builder $q) => $q->where('starts_at', '>=', $filters->from))
             ->when($filters->to, fn (Builder $q) => $q->where('starts_at', '<=', $filters->to))
-            ->when($filters->venue, fn (Builder $q) => $q->where('venue', 'like', '%'.$this->escapeLike((string) $filters->venue).'%'))
+            ->when($filters->venue, fn (Builder $q) => $q->where('venue', 'ilike', '%'.$this->escapeLike((string) $filters->venue).'%'))
             ->when($filters->maxPricePaise !== null, fn (Builder $q) => $q->where('price_paise', '<=', $filters->maxPricePaise))
             ->when($filters->search, fn (Builder $q) => $q->where(function (Builder $inner) use ($filters): void {
                 $term = '%'.$this->escapeLike((string) $filters->search).'%';
-                $inner->where('title', 'like', $term)->orWhere('venue', 'like', $term);
+                $inner->where('title', 'ilike', $term)->orWhere('venue', 'ilike', $term);
             }))
             ->orderBy('starts_at')
             ->orderBy('id');

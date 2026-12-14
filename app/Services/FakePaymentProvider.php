@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Support\WebhookSignature;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -30,7 +31,7 @@ final class FakePaymentProvider
 
         try {
             $charge = new FakeProviderCharge;
-            $charge->forceFill([
+            DB::transaction(fn () => $charge->forceFill([
                 'idempotency_key' => $payment->idempotency_key,
                 'transaction_id' => 'txn_'.Str::lower(Str::random(24)),
                 'amount_paise' => $outcome === SimulatedOutcome::WrongAmount
@@ -38,7 +39,7 @@ final class FakePaymentProvider
                     : $payment->amount_paise,
                 'currency' => $payment->currency,
                 'outcome' => $outcome === SimulatedOutcome::Fail ? 'failed' : 'succeeded',
-            ])->save();
+            ])->save()); // savepoint: a duplicate must not abort an outer transaction
 
             return $charge;
         } catch (UniqueConstraintViolationException) {

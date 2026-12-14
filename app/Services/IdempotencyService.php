@@ -8,6 +8,7 @@ use App\Models\IdempotencyRecord;
 use App\Support\Idempotency\IdempotencyClaim;
 use App\Support\Idempotency\IdempotencyDecision;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -30,9 +31,11 @@ final class IdempotencyService
     {
         $token = (string) Str::uuid();
 
+        // The insert runs in its own (nested) transaction, so a unique violation
+        // never aborts a transaction the caller may have open (PostgreSQL semantics).
         try {
             $record = new IdempotencyRecord;
-            $record->forceFill([
+            DB::transaction(fn () => $record->forceFill([
                 'user_id' => $userId,
                 'scope' => $scope,
                 'key' => $key,
@@ -41,7 +44,7 @@ final class IdempotencyService
                 'owner_token' => $token,
                 'locked_until' => now()->addSeconds(self::LEASE_SECONDS),
                 'expires_at' => now()->addHours(self::RETENTION_HOURS),
-            ])->save();
+            ])->save());
 
             return new IdempotencyClaim(IdempotencyDecision::Proceed, $record, $token);
         } catch (UniqueConstraintViolationException) {

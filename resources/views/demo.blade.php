@@ -133,7 +133,7 @@
       </div>
       <div class="grid-cells" id="st-cells"></div>
       <div id="st-result"></div>
-      <p class="hint">Browser run: real <code>POST /api/bookings</code> calls with tokens and idempotency keys (browsers keep ~6 in flight per host). Server run: every attempt is its own PHP process with its own MySQL connection, released together.</p>
+      <p class="hint">Browser run: real <code>POST /api/bookings</code> calls with tokens and idempotency keys (browsers keep ~6 in flight per host). Server run: every attempt is its own PHP process with its own PostgreSQL connection, released together.</p>
     </div>
 
     <div class="pane" data-pane="Waitlist">

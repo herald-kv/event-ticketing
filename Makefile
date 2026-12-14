@@ -18,9 +18,9 @@ setup: ## Install, start, migrate and seed (safe to re-run: never drops data)
 		echo "Generated PAYMENT_WEBHOOK_SECRET"; \
 	fi
 	$(SAIL) up -d
-	@echo "Waiting for MySQL..."
-	@# TCP, not the socket: on first boot MySQL runs a socket-only init server before the real one.
-	@until $(SAIL) exec -T mysql mysqladmin ping -h 127.0.0.1 --protocol=tcp -ppassword --silent >/dev/null 2>&1; do sleep 2; done
+	@echo "Waiting for PostgreSQL..."
+	@# TCP, not the socket: on first boot Postgres runs a socket-only init server before the real one.
+	@until $(SAIL) exec -T pgsql pg_isready -q -h 127.0.0.1 -U sail -d testing >/dev/null 2>&1; do sleep 2; done
 	@if ! grep -qE '^APP_KEY=.+' .env; then $(SAIL) artisan key:generate --no-interaction; fi
 	$(SAIL) artisan app:check-env
 	$(SAIL) artisan migrate --force
@@ -39,7 +39,7 @@ reset: ## DESTRUCTIVE: drop all tables, re-migrate and re-seed
 	@read -p "This drops ALL data. Type 'yes' to continue: " ans && [ "$$ans" = "yes" ]
 	$(SAIL) artisan migrate:fresh --seed --force
 
-test: ## Run the whole test suite (MySQL), including multi-process concurrency tests
+test: ## Run the whole test suite (PostgreSQL), including multi-process concurrency tests
 	$(SAIL) artisan test
 
 test-fast: ## Run tests without the multi-process concurrency group

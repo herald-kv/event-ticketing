@@ -22,7 +22,8 @@ final class WaitlistService
 
         try {
             $entry = new WaitlistEntry;
-            $entry->forceFill(['event_id' => $event->id, 'user_id' => $user->id])->save();
+            // Savepoint: a duplicate must not abort an outer transaction (PostgreSQL).
+            DB::transaction(fn () => $entry->forceFill(['event_id' => $event->id, 'user_id' => $user->id])->save());
 
             return $entry;
         } catch (UniqueConstraintViolationException) {

@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $refunded_at
  */
 #[Fillable([])]
-#[Hidden(['idempotency_key', 'success_guard', 'pending_guard'])]
+#[Hidden(['idempotency_key'])]
 class Payment extends Model
 {
     /** @use HasFactory<PaymentFactory> */

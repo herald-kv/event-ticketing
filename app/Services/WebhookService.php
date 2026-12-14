@@ -41,15 +41,17 @@ final class WebhookService
 
         return DB::transaction(function () use ($payload, $payment): WebhookOutcome {
             // Duplicate delivery guard. Inside the transaction, so a failed attempt
-            // rolls back and a redelivery is processed again.
+            // rolls back and a redelivery is processed again. The insert runs in a
+            // savepoint (nested transaction): in PostgreSQL a failed statement aborts
+            // the whole transaction otherwise.
             $record = new ProcessedWebhook;
             try {
-                $record->forceFill([
+                DB::transaction(fn () => $record->forceFill([
                     'provider_event_id' => $payload->providerEventId,
                     'payment_id' => $payment->id,
                     'outcome' => 'processing',
                     'processed_at' => now(),
-                ])->save();
+                ])->save());
             } catch (UniqueConstraintViolationException) {
                 return WebhookOutcome::Duplicate;
             }

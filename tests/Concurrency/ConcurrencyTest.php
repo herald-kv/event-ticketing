@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 
 /*
  * Genuine concurrency: every task runs in its own PHP process with its own
- * MySQL connection, and all of them wait for a shared start time. A sequential
+ * PostgreSQL connection, and all of them wait for a shared start time. A sequential
  * loop could never expose a race; these can.
  */
 
