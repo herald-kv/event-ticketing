@@ -38,6 +38,11 @@ class Payment extends Model
     use HasFactory;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['currency' => 'INR'];
+
+    /**
      * @return BelongsTo<Booking, $this>
      */
     public function booking(): BelongsTo

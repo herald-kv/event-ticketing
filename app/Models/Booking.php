@@ -39,6 +39,11 @@ class Booking extends Model
     use HasFactory;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['currency' => 'INR'];
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo

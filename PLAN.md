@@ -431,11 +431,11 @@ No assignment requirement is dropped; this ordering only schedules the work.
 - [x] Tests: register; `role: admin` is ignored; login OK and failed; revoke own token; cannot revoke another user's token
 
 ### P3: Event management 🔴 (~1.5h, depends on P2)
-- [ ] Form Requests, readonly DTOs, `EventService`, `EventResource`, `EventPolicy`
-- [ ] Create, update, publish (publish validates that the event is complete and upcoming), organiser's own events
-- [ ] Capacity update under the event lock (§7)
-- [ ] Basic poster upload and signed route (hardening comes in P9)
-- [ ] Tests: organiser creates; attendee can't; can't update another organiser's event; can't publish an invalid event; can't reduce capacity below occupied seats; price change leaves existing `amount_paise` alone
+- [x] Form Requests, readonly DTOs, `EventService`, `EventResource`, `EventPolicy`
+- [x] Create, update, publish (publish validates that the event is complete and upcoming), organiser's own events
+- [x] Capacity update under the event lock (§7)
+- [x] Basic poster upload and signed route (hardening comes in P9)
+- [x] Tests: organiser creates; attendee can't; can't update another organiser's event; can't publish an invalid event; can't reduce capacity below occupied seats; price change leaves existing `amount_paise` alone
 
 ### P4a: Hold and idempotency 🔴 (~2.5h, depends on P3)
 - [ ] `BookingService::hold` with lock, lazy expiry and checks (§7); quantity 1–10; attendees only

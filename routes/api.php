@@ -4,14 +4,35 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\TokenController;
+use App\Http\Controllers\Events\OrganiserEventController;
+use App\Http\Controllers\Events\PosterController;
+use App\Http\Controllers\Events\PublicEventController;
 use Illuminate\Support\Facades\Route;
 
+// --- Public -----------------------------------------------------------------
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register')->name('auth.register');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
 
+Route::middleware('throttle:public')->group(function (): void {
+    Route::get('/events/{event}', [PublicEventController::class, 'show'])->whereNumber('event')->name('events.show');
+});
+
+Route::get('/posters/{event}', [PosterController::class, 'show'])
+    ->whereNumber('event')->middleware('signed')->name('posters.show');
+
+// --- Authenticated ----------------------------------------------------------
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::get('/me', [AuthController::class, 'me'])->name('auth.me');
     Route::get('/tokens', [TokenController::class, 'index'])->name('tokens.index');
     Route::delete('/tokens/{tokenId}', [TokenController::class, 'destroy'])->whereNumber('tokenId')->name('tokens.destroy');
+
+    // Organisers: broad role gate here; ownership is enforced by EventPolicy.
+    Route::middleware('role:organiser')->group(function (): void {
+        Route::get('/organiser/events', [OrganiserEventController::class, 'index'])->name('organiser.events.index');
+        Route::post('/events', [OrganiserEventController::class, 'store'])->name('events.store');
+        Route::patch('/events/{event}', [OrganiserEventController::class, 'update'])->whereNumber('event')->name('events.update');
+        Route::post('/events/{event}/publish', [OrganiserEventController::class, 'publish'])->whereNumber('event')->name('events.publish');
+        Route::post('/events/{event}/poster', [OrganiserEventController::class, 'uploadPoster'])->whereNumber('event')->name('events.poster');
+    });
 });
