@@ -33,7 +33,7 @@ return [
     'payments' => [
         'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
         'webhook_tolerance_seconds' => (int) env('PAYMENT_WEBHOOK_TOLERANCE_SECONDS', 300),
-        'webhook_url' => env('PAYMENT_WEBHOOK_URL', 'http://localhost/api/webhooks/payments'),
+        'webhook_url' => env('PAYMENT_WEBHOOK_URL', 'http://localhost/api/v1/webhooks/payments'),
     ],
 
     'slack' => [

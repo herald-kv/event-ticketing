@@ -30,7 +30,7 @@ function posterEvent(): Event
  */
 function uploadPoster(Event $event, UploadedFile $file): TestResponse
 {
-    return post("/api/events/{$event->id}/poster", ['poster' => $file], ['Accept' => 'application/json']);
+    return post("/api/v1/events/{$event->id}/poster", ['poster' => $file], ['Accept' => 'application/json']);
 }
 
 it('stores a valid poster privately and returns a temporary signed url', function (): void {

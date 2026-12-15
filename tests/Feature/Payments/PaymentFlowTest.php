@@ -75,7 +75,7 @@ function sendWebhook(array $payload, ?string $signature = null, ?int $timestamp 
     $body = json_encode($payload, JSON_THROW_ON_ERROR);
     $signature ??= WebhookSignature::fromConfig()->sign($body, $timestamp ?? now()->getTimestamp());
 
-    return call('POST', '/api/webhooks/payments', [], [], [], [
+    return call('POST', '/api/v1/webhooks/payments', [], [], [], [
         'HTTP_X_SIGNATURE' => $signature,
         'CONTENT_TYPE' => 'application/json',
         'HTTP_ACCEPT' => 'application/json',
@@ -89,7 +89,7 @@ it('starts a payment attempt and hands it to the provider asynchronously', funct
     $booking = heldBooking();
     Sanctum::actingAs($booking->user);
 
-    postJson("/api/bookings/{$booking->id}/pay")
+    postJson("/api/v1/bookings/{$booking->id}/pay")
         ->assertAccepted()
         ->assertJsonPath('data.status', 'pending')
         ->assertJsonPath('data.attempt', 1)
@@ -103,8 +103,8 @@ it('reuses the pending attempt for duplicate pay requests', function (): void {
     $booking = heldBooking();
     Sanctum::actingAs($booking->user);
 
-    $first = postJson("/api/bookings/{$booking->id}/pay")->assertAccepted();
-    $second = postJson("/api/bookings/{$booking->id}/pay")->assertAccepted();
+    $first = postJson("/api/v1/bookings/{$booking->id}/pay")->assertAccepted();
+    $second = postJson("/api/v1/bookings/{$booking->id}/pay")->assertAccepted();
 
     expect($second->json('data.id'))->toBe($first->json('data.id'))
         ->and(Payment::query()->count())->toBe(1);
@@ -114,7 +114,7 @@ it('does not let anyone else pay for a booking', function (): void {
     $booking = heldBooking();
     Sanctum::actingAs(attendee());
 
-    postJson("/api/bookings/{$booking->id}/pay")->assertNotFound();
+    postJson("/api/v1/bookings/{$booking->id}/pay")->assertNotFound();
 });
 
 it('refuses to pay for a lapsed hold and releases its seats', function (): void {
@@ -122,7 +122,7 @@ it('refuses to pay for a lapsed hold and releases its seats', function (): void 
     Sanctum::actingAs($booking->user);
     travel(BookingService::HOLD_MINUTES)->minutes();
 
-    postJson("/api/bookings/{$booking->id}/pay")->assertUnprocessable()->assertJsonPath('error.code', 'HOLD_EXPIRED');
+    postJson("/api/v1/bookings/{$booking->id}/pay")->assertUnprocessable()->assertJsonPath('error.code', 'HOLD_EXPIRED');
 
     expect($booking->fresh()?->status)->toBe(BookingStatus::Expired);
     assertInventoryConsistent($booking->event);
@@ -133,7 +133,7 @@ it('refuses to pay for a booking that is not held', function (): void {
     sendWebhook(webhookPayload($payment))->assertOk();
     Sanctum::actingAs($payment->booking->user);
 
-    postJson("/api/bookings/{$payment->booking_id}/pay")->assertConflict()->assertJsonPath('error.code', 'BOOKING_NOT_PAYABLE');
+    postJson("/api/v1/bookings/{$payment->booking_id}/pay")->assertConflict()->assertJsonPath('error.code', 'BOOKING_NOT_PAYABLE');
 });
 
 // --- Provider simulation --------------------------------------------------------
@@ -193,7 +193,7 @@ it('rejects webhooks with a missing, wrong or expired signature, or a tampered b
     $body = json_encode($payload, JSON_THROW_ON_ERROR);
 
     $response = match ($case) {
-        'missing' => call('POST', '/api/webhooks/payments', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], $body),
+        'missing' => call('POST', '/api/v1/webhooks/payments', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], $body),
         'wrong secret' => sendWebhook($payload, (new WebhookSignature('not-the-secret', 300))->sign($body, now()->getTimestamp())),
         'too old' => sendWebhook($payload, null, now()->subMinutes(6)->getTimestamp()),
         default => sendWebhook($payload, WebhookSignature::fromConfig()->sign($body, now()->getTimestamp()), null, str_replace('"succeeded"', '"failed"', $body)),
@@ -317,8 +317,8 @@ it('lets the simulated provider be steered only outside production', function ()
     $booking = heldBooking();
     Sanctum::actingAs($booking->user);
 
-    postJson("/api/bookings/{$booking->id}/pay", ['outcome' => 'fail'])->assertAccepted();
+    postJson("/api/v1/bookings/{$booking->id}/pay", ['outcome' => 'fail'])->assertAccepted();
     Queue::assertPushed(FakePaymentProviderJob::class, fn (FakePaymentProviderJob $job): bool => $job->outcome === SimulatedOutcome::Fail);
 
-    postJson("/api/bookings/{$booking->id}/pay", ['outcome' => 'bogus'])->assertUnprocessable();
+    postJson("/api/v1/bookings/{$booking->id}/pay", ['outcome' => 'bogus'])->assertUnprocessable();
 });

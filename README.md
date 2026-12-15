@@ -5,6 +5,7 @@ A backend for a ticketing platform. Organisers publish events with limited seats
 Booking is **quantity-based**: a request for 2 tickets reserves 2 seats from the event's inventory. There is no seat selection.
 
 - **Design and phase plan:** [PLAN.md](PLAN.md)
+- **API docs (OpenAPI / Swagger):** http://localhost:8080/docs/api, generated from the code by [Scramble](https://scramble.dedoc.co) (local environment only). Raw spec: `/docs/api.json`.
 - **Try the API:** [api.http](api.http) (VS Code REST Client / JetBrains HTTP client)
 
 ## Stack
@@ -47,7 +48,8 @@ make schedule   # scheduler: releases lapsed holds every minute
 
 | Service | URL |
 |---|---|
-| API | http://localhost:8080/api |
+| API | http://localhost:8080/api/v1 |
+| API docs | http://localhost:8080/docs/api |
 | Health check | http://localhost:8080/up |
 | Mailpit (emails) | http://localhost:8025 |
 
@@ -79,28 +81,28 @@ Every error has the same shape: `{"error": {"code": "SOLD_OUT", "message": "..."
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `/api/register` | guest | always an attendee |
-| POST | `/api/login` | guest | rate limited by email and by IP |
-| POST | `/api/logout` | user | revokes the current token |
-| GET | `/api/me`, `/api/tokens` | user | |
-| DELETE | `/api/tokens/{id}` | user | own tokens only; another user's token returns 404 |
-| GET | `/api/events` | public | filters `from`, `to`, `venue`, `max_price_paise`, `q`; paginated, cached, rate limited |
-| GET | `/api/events/{id}` | public | drafts are visible only to their organiser |
-| GET | `/api/posters/{id}` | signed URL | temporary signed link, valid for 15 minutes |
-| GET | `/api/organiser/events` | organiser | own events |
-| POST | `/api/events` | organiser | created as a draft |
-| PATCH | `/api/events/{id}` | owner | capacity can't go below seats held or sold |
-| POST | `/api/events/{id}/publish` | owner | |
-| POST | `/api/events/{id}/poster` | owner | multipart field `poster` |
-| POST | `/api/bookings` | attendee | **`Idempotency-Key` header required**; returns 201 with the hold |
-| GET | `/api/bookings`, `/api/bookings/{id}` | owner | someone else's booking returns 404 |
-| POST | `/api/bookings/{id}/pay` | owner | returns 202; the webhook confirms the booking |
-| POST | `/api/bookings/{id}/cancel` | owner | paid bookings: up to 24 hours before the event; unpaid holds: any time |
-| POST/DELETE | `/api/events/{id}/waitlist` | attendee | joining is only possible while the event is sold out |
-| POST | `/api/webhooks/payments` | HMAC | `X-Signature: t=…,v1=…` |
-| GET | `/api/admin/stats[?event_id=]` | admin | tickets sold and revenue, cached |
-| POST | `/api/admin/events/{id}/reports` | admin | returns 202 and queues the CSV job |
-| GET | `/api/admin/reports/{id}[/download]` | requesting admin only | |
+| POST | `/api/v1/register` | guest | always an attendee |
+| POST | `/api/v1/login` | guest | rate limited by email and by IP |
+| POST | `/api/v1/logout` | user | revokes the current token |
+| GET | `/api/v1/me`, `/api/v1/tokens` | user | |
+| DELETE | `/api/v1/tokens/{id}` | user | own tokens only; another user's token returns 404 |
+| GET | `/api/v1/events` | public | filters `from`, `to`, `venue`, `max_price_paise`, `q`; paginated, cached, rate limited |
+| GET | `/api/v1/events/{id}` | public | drafts are visible only to their organiser |
+| GET | `/api/v1/posters/{id}` | signed URL | temporary signed link, valid for 15 minutes |
+| GET | `/api/v1/organiser/events` | organiser | own events |
+| POST | `/api/v1/events` | organiser | created as a draft |
+| PATCH | `/api/v1/events/{id}` | owner | capacity can't go below seats held or sold |
+| POST | `/api/v1/events/{id}/publish` | owner | |
+| POST | `/api/v1/events/{id}/poster` | owner | multipart field `poster` |
+| POST | `/api/v1/bookings` | attendee | **`Idempotency-Key` header required**; returns 201 with the hold |
+| GET | `/api/v1/bookings`, `/api/v1/bookings/{id}` | owner | someone else's booking returns 404 |
+| POST | `/api/v1/bookings/{id}/pay` | owner | returns 202; the webhook confirms the booking |
+| POST | `/api/v1/bookings/{id}/cancel` | owner | paid bookings: up to 24 hours before the event; unpaid holds: any time |
+| POST/DELETE | `/api/v1/events/{id}/waitlist` | attendee | joining is only possible while the event is sold out |
+| POST | `/api/v1/webhooks/payments` | HMAC | `X-Signature: t=…,v1=…` |
+| GET | `/api/v1/admin/stats[?event_id=]` | admin | tickets sold and revenue, cached |
+| POST | `/api/v1/admin/events/{id}/reports` | admin | returns 202 and queues the CSV job |
+| GET | `/api/v1/admin/reports/{id}[/download]` | requesting admin only | |
 
 ## How the guarantees are enforced
 
@@ -208,7 +210,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks against PostgreSQL 18 and R
 `make setup` enables a **local-only** demo console at **http://localhost:8080/demo**. It's a single page with no build step: an API client with role switching, live seat counts, scenario buttons and a request log that shows every call's status, headers and body.
 
 - Every user action goes through the **public API**, with the same auth, idempotency and policies.
-- A few helpers under `/api/demo/*` do only what a browser can't do itself:
+- A few helpers under `/api/v1/demo/*` do only what a browser can't do itself:
   - sign provider webhooks (the secret stays on the server)
   - fast-forward a hold's clock
   - prepare stampede attendees

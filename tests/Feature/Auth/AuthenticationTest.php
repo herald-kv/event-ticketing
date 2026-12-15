@@ -20,7 +20,7 @@ $registration = [
 ];
 
 it('registers an attendee and returns a token', function () use ($registration): void {
-    $response = postJson('/api/register', $registration)->assertCreated();
+    $response = postJson('/api/v1/register', $registration)->assertCreated();
 
     $user = User::query()->sole();
     expect($response->json('user.role'))->toBe('attendee')
@@ -32,7 +32,7 @@ it('registers an attendee and returns a token', function () use ($registration):
 });
 
 it('ignores any role sent during registration', function (string $role) use ($registration): void {
-    postJson('/api/register', [...$registration, 'role' => $role])
+    postJson('/api/v1/register', [...$registration, 'role' => $role])
         ->assertCreated()
         ->assertJsonPath('user.role', 'attendee');
 
@@ -42,12 +42,12 @@ it('ignores any role sent during registration', function (string $role) use ($re
 it('rejects duplicate emails and weak passwords', function () use ($registration): void {
     User::factory()->create(['email' => 'asha@example.test']);
 
-    postJson('/api/register', [...$registration, 'email' => 'asha@example.test'])
+    postJson('/api/v1/register', [...$registration, 'email' => 'asha@example.test'])
         ->assertUnprocessable()
         ->assertJsonPath('error.code', 'VALIDATION_FAILED')
         ->assertJsonStructure(['error' => ['fields' => ['email']]]);
 
-    postJson('/api/register', [...$registration, 'email' => 'new@example.test', 'password' => 'short', 'password_confirmation' => 'short'])
+    postJson('/api/v1/register', [...$registration, 'email' => 'new@example.test', 'password' => 'short', 'password_confirmation' => 'short'])
         ->assertUnprocessable()
         ->assertJsonStructure(['error' => ['fields' => ['password']]]);
 });
@@ -55,7 +55,7 @@ it('rejects duplicate emails and weak passwords', function () use ($registration
 it('logs in with valid credentials', function (): void {
     User::factory()->create(['email' => 'org@example.test', 'role' => Role::Organiser]);
 
-    postJson('/api/login', ['email' => 'org@example.test', 'password' => 'password'])
+    postJson('/api/v1/login', ['email' => 'org@example.test', 'password' => 'password'])
         ->assertOk()
         ->assertJsonPath('user.role', 'organiser')
         ->assertJsonStructure(['token']);
@@ -64,7 +64,7 @@ it('logs in with valid credentials', function (): void {
 it('rejects invalid credentials with the same error for unknown emails', function (string $email, string $password): void {
     User::factory()->create(['email' => 'known@example.test']);
 
-    postJson('/api/login', ['email' => $email, 'password' => $password])
+    postJson('/api/v1/login', ['email' => $email, 'password' => $password])
         ->assertUnauthorized()
         ->assertJsonPath('error.code', 'INVALID_CREDENTIALS');
 })->with([
@@ -76,17 +76,17 @@ it('rate limits login attempts per email', function (): void {
     User::factory()->create(['email' => 'target@example.test']);
 
     foreach (range(1, 5) as $_) {
-        postJson('/api/login', ['email' => 'target@example.test', 'password' => 'wrong'])->assertUnauthorized();
+        postJson('/api/v1/login', ['email' => 'target@example.test', 'password' => 'wrong'])->assertUnauthorized();
     }
 
-    postJson('/api/login', ['email' => 'target@example.test', 'password' => 'wrong'])
+    postJson('/api/v1/login', ['email' => 'target@example.test', 'password' => 'wrong'])
         ->assertTooManyRequests()
         ->assertJsonPath('error.code', 'TOO_MANY_REQUESTS')
         ->assertHeader('Retry-After');
 });
 
 it('requires authentication for protected routes', function (): void {
-    getJson('/api/me')->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
+    getJson('/api/v1/me')->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
 });
 
 it('logs out by revoking only the current token', function (): void {
@@ -94,7 +94,7 @@ it('logs out by revoking only the current token', function (): void {
     $current = $user->createToken('laptop')->plainTextToken;
     $user->createToken('phone');
 
-    postJson('/api/logout', [], ['Authorization' => "Bearer {$current}"])->assertNoContent();
+    postJson('/api/v1/logout', [], ['Authorization' => "Bearer {$current}"])->assertNoContent();
 
     expect($user->tokens()->pluck('name')->all())->toBe(['phone']);
 });
@@ -105,7 +105,7 @@ it('lists the users own tokens and marks the current one', function (): void {
     $user->createToken('phone');
     User::factory()->create()->createToken('someone-else');
 
-    getJson('/api/tokens', ['Authorization' => "Bearer {$current}"])
+    getJson('/api/v1/tokens', ['Authorization' => "Bearer {$current}"])
         ->assertOk()
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.name', 'phone')
@@ -118,7 +118,7 @@ it('revokes one of the users own tokens', function (): void {
     $user->createToken('phone');
     Sanctum::actingAs($user);
 
-    deleteJson('/api/tokens/'.$user->tokens()->sole()->id)->assertNoContent();
+    deleteJson('/api/v1/tokens/'.$user->tokens()->sole()->id)->assertNoContent();
 
     expect($user->tokens()->count())->toBe(0);
 });
@@ -128,7 +128,7 @@ it('cannot revoke another users token', function (): void {
     $victim->createToken('victim-phone');
     Sanctum::actingAs(User::factory()->create());
 
-    deleteJson('/api/tokens/'.$victim->tokens()->sole()->id)
+    deleteJson('/api/v1/tokens/'.$victim->tokens()->sole()->id)
         ->assertNotFound()
         ->assertJsonPath('error.code', 'NOT_FOUND');
 
@@ -136,10 +136,10 @@ it('cannot revoke another users token', function (): void {
 });
 
 it('restricts routes by role', function (Role $role, int $status): void {
-    Route::middleware(['api', 'auth:sanctum', 'role:organiser'])->get('/api/_test/organiser-only', fn (): string => 'ok');
+    Route::middleware(['api', 'auth:sanctum', 'role:organiser'])->get('/api/v1/_test/organiser-only', fn (): string => 'ok');
     Sanctum::actingAs(User::factory()->create(['role' => $role]));
 
-    getJson('/api/_test/organiser-only')->assertStatus($status);
+    getJson('/api/v1/_test/organiser-only')->assertStatus($status);
 })->with([
     'organiser allowed' => [Role::Organiser, 200],
     'attendee forbidden' => [Role::Attendee, 403],

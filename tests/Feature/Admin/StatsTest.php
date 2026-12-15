@@ -38,7 +38,7 @@ it('counts confirmed tickets and successful, unrefunded revenue', function (): v
 
     Sanctum::actingAs(admin());
 
-    getJson('/api/admin/stats')
+    getJson('/api/v1/admin/stats')
         ->assertOk()
         ->assertJsonPath('data.tickets_sold', 3)
         ->assertJsonPath('data.revenue.paise', 300_000)
@@ -52,7 +52,7 @@ it('reports stats per event', function (): void {
     paidBooking(Event::factory()->create(), 7, 700_000);
     Sanctum::actingAs(admin());
 
-    getJson("/api/admin/stats?event_id={$mine->id}")
+    getJson("/api/v1/admin/stats?event_id={$mine->id}")
         ->assertOk()
         ->assertJsonPath('data.event_id', $mine->id)
         ->assertJsonPath('data.tickets_sold', 2)
@@ -62,7 +62,7 @@ it('reports stats per event', function (): void {
 it('serves stats from the cache until a booking changes', function (): void {
     $event = Event::factory()->seats(5)->create(['price_paise' => 50_000]);
     Sanctum::actingAs(admin());
-    getJson('/api/admin/stats')->assertJsonPath('data.tickets_sold', 0);
+    getJson('/api/v1/admin/stats')->assertJsonPath('data.tickets_sold', 0);
     expect(Cache::has('stats:global'))->toBeTrue();
 
     // Confirm a booking through the real flow: the listener clears the cache.
@@ -71,14 +71,14 @@ it('serves stats from the cache until a booking changes', function (): void {
     expect(Cache::has('stats:global'))->toBeFalse();
 
     Sanctum::actingAs(admin());
-    getJson('/api/admin/stats')->assertJsonPath('data.tickets_sold', 2)->assertJsonPath('data.revenue.paise', 100_000);
+    getJson('/api/v1/admin/stats')->assertJsonPath('data.tickets_sold', 2)->assertJsonPath('data.revenue.paise', 100_000);
 
     // Cancel it: tickets and revenue both drop out.
     Sanctum::actingAs($payment->booking->user);
-    postJson("/api/bookings/{$payment->booking_id}/cancel")->assertOk();
+    postJson("/api/v1/bookings/{$payment->booking_id}/cancel")->assertOk();
 
     Sanctum::actingAs(admin());
-    getJson('/api/admin/stats')
+    getJson('/api/v1/admin/stats')
         ->assertJsonPath('data.tickets_sold', 0)
         ->assertJsonPath('data.revenue.paise', 0)
         ->assertJsonPath('data.refunded.paise', 100_000);
@@ -87,5 +87,5 @@ it('serves stats from the cache until a booking changes', function (): void {
 it('is admin only', function (string $role): void {
     Sanctum::actingAs($role === 'organiser' ? organiser() : attendee());
 
-    getJson('/api/admin/stats')->assertForbidden();
+    getJson('/api/v1/admin/stats')->assertForbidden();
 })->with(['organiser', 'attendee']);

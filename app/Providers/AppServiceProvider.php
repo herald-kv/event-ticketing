@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Support\EnvironmentValidator;
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,7 +27,22 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureModels();
         $this->configureRateLimiting();
+        $this->configureApiDocs();
         $this->validateEnvironment();
+    }
+
+    /**
+     * OpenAPI docs (Scramble) at /docs/api: Sanctum bearer auth on every endpoint
+     * except those marked @unauthenticated; the local-only demo helpers are hidden.
+     */
+    private function configureApiDocs(): void
+    {
+        Scramble::configure()
+            ->routes(fn (Route $route): bool => Str::startsWith($route->uri, 'api/v1/')
+                && ! Str::startsWith($route->uri, 'api/v1/demo/'))
+            ->withDocumentTransformers(function (OpenApi $openApi): void {
+                $openApi->secure(SecurityScheme::http('bearer'));
+            });
     }
 
     /**

@@ -29,7 +29,7 @@ it('never exposes secrets in user payloads', function (): void {
     $user = attendee();
     Sanctum::actingAs($user);
 
-    $body = (string) getJson('/api/me')->assertOk()->getContent();
+    $body = (string) getJson('/api/v1/me')->assertOk()->getContent();
 
     expect($body)->not->toContain('password');
     expect($body)->not->toContain($user->password);
@@ -37,19 +37,19 @@ it('never exposes secrets in user payloads', function (): void {
 });
 
 it('tags responses with a request id and accepts a valid incoming one', function (): void {
-    $generated = getJson('/api/events')->assertOk()->headers->get('X-Request-Id');
+    $generated = getJson('/api/v1/events')->assertOk()->headers->get('X-Request-Id');
     expect(Str::isUuid((string) $generated))->toBeTrue();
 
     $mine = (string) Str::uuid();
-    getJson('/api/events', ['X-Request-Id' => $mine])->assertHeader('X-Request-Id', $mine);
-    getJson('/api/events', ['X-Request-Id' => 'not-a-uuid<script>'])->assertHeader('X-Request-Id');
+    getJson('/api/v1/events', ['X-Request-Id' => $mine])->assertHeader('X-Request-Id', $mine);
+    getJson('/api/v1/events', ['X-Request-Id' => 'not-a-uuid<script>'])->assertHeader('X-Request-Id');
 });
 
 it('does not log the signature or body of a rejected webhook', function (): void {
     $log = Log::spy();
     $body = '{"id":"evt_secret_payload","amount_paise":1}';
 
-    Pest\Laravel\call('POST', '/api/webhooks/payments', [], [], [], [
+    Pest\Laravel\call('POST', '/api/v1/webhooks/payments', [], [], [], [
         'HTTP_X_SIGNATURE' => 't=1,v1=deadbeef', 'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
     ], $body)->assertUnauthorized();
 
@@ -61,7 +61,7 @@ it('does not log the signature or body of a rejected webhook', function (): void
 });
 
 it('does not echo passwords back in validation errors', function (): void {
-    $body = (string) postJson('/api/register', ['email' => 'bad', 'password' => 'hunter2-secret'])->assertUnprocessable()->getContent();
+    $body = (string) postJson('/api/v1/register', ['email' => 'bad', 'password' => 'hunter2-secret'])->assertUnprocessable()->getContent();
 
     expect($body)->not->toContain('hunter2-secret');
 });
@@ -70,8 +70,8 @@ it('returns 404 rather than 403 for other users bookings, hiding their existence
     $booking = Booking::factory()->create();
     Sanctum::actingAs(attendee());
 
-    getJson("/api/bookings/{$booking->id}")->assertNotFound();
-    getJson('/api/bookings/999999')->assertNotFound();
+    getJson("/api/v1/bookings/{$booking->id}")->assertNotFound();
+    getJson('/api/v1/bookings/999999')->assertNotFound();
 });
 
 it('retries a failing job and records it as failed', function (): void {

@@ -16,6 +16,11 @@ final class PaymentWebhookController extends Controller
 {
     public function __construct(private readonly WebhookService $webhooks) {}
 
+    /**
+     * Payment provider callback, authenticated by the HMAC signature header instead of a token.
+     *
+     * @unauthenticated
+     */
     public function __invoke(PaymentWebhookRequest $request): JsonResponse
     {
         $outcome = $this->webhooks->handle(WebhookPayload::fromRequest($request));

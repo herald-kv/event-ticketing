@@ -51,7 +51,7 @@ function assertInventoryConsistent(Event $event): void
 }
 
 /**
- * POST /api/bookings as the given user.
+ * POST /api/v1/bookings as the given user.
  *
  * @return TestResponse<Response>
  */
@@ -60,7 +60,7 @@ function hold(User $user, int $eventId, int $quantity = 1, ?string $key = 'key-1
     Sanctum::actingAs($user);
 
     return postJson(
-        '/api/bookings',
+        '/api/v1/bookings',
         ['event_id' => $eventId, 'quantity' => $quantity],
         $key === null ? [] : ['Idempotency-Key' => $key],
     );

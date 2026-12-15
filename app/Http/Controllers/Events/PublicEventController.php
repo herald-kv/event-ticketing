@@ -20,6 +20,8 @@ final class PublicEventController extends Controller
 
     /**
      * Upcoming published events: filtered, paginated, cached, rate-limited.
+     *
+     * @unauthenticated
      */
     public function index(ListEventsRequest $request): AnonymousResourceCollection
     {
@@ -32,6 +34,8 @@ final class PublicEventController extends Controller
 
     /**
      * Public route: a bearer token is optional and lets an organiser see their own draft.
+     *
+     * @unauthenticated
      */
     public function show(Request $request, Event $event): EventResource
     {

@@ -98,7 +98,7 @@
 
 <main>
   <section class="card">
-    <h2>Events <small id="events-note">live · GET /api/events</small></h2>
+    <h2>Events <small id="events-note">live · GET /api/v1/events</small></h2>
     <table><tbody id="events"></tbody></table>
   </section>
 
@@ -135,7 +135,7 @@
       </div>
       <div class="grid-cells" id="st-cells"></div>
       <div id="st-result"></div>
-      <p class="hint">Browser run: real <code>POST /api/bookings</code> calls with tokens and idempotency keys (browsers keep ~6 in flight per host). Server run: every attempt is its own PHP process with its own PostgreSQL connection, released together.</p>
+      <p class="hint">Browser run: real <code>POST /api/v1/bookings</code> calls with tokens and idempotency keys (browsers keep ~6 in flight per host). Server run: every attempt is its own PHP process with its own PostgreSQL connection, released together.</p>
     </div>
 
     <div class="pane" data-pane="Waitlist">
@@ -220,7 +220,7 @@
 @verbatim
 'use strict';
 
-const API = '/api';
+const API = '/api/v1';
 const ACTORS = [
   { id: 'attendee1', label: 'Attendee 1', role: 'attendee' },
   { id: 'attendee2', label: 'Attendee 2', role: 'attendee' },
@@ -403,7 +403,7 @@ function editedFields(e) {
 
 function renderBookings() {
   const actor = actorInfo(S.actor);
-  $('#bookings-owner').textContent = `of ${actor.label} · GET /api/bookings`;
+  $('#bookings-owner').textContent = `of ${actor.label} · GET /api/v1/bookings`;
   if (actor.role !== 'attendee') {
     $('#bookings').innerHTML = '<p class="muted">Switch to an attendee to see their bookings.</p>';
     return;

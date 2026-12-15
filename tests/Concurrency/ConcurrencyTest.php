@@ -105,7 +105,7 @@ it('resolves a payment racing the expiry sweep to one consistent outcome', funct
 it('runs the server-side stampede from the demo console', function (): void {
     organiser();
 
-    Pest\Laravel\postJson('/api/demo/stampede/processes', ['seats' => 2, 'requests' => 6])
+    Pest\Laravel\postJson('/api/v1/demo/stampede/processes', ['seats' => 2, 'requests' => 6])
         ->assertOk()
         ->assertJsonPath('booked', 2)
         ->assertJsonPath('rejected.SOLD_OUT', 4)

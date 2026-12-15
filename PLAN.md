@@ -156,32 +156,32 @@ Allowed transitions (anything else throws `InvalidStateTransition`):
 
 | Method | Path | Access |
 |---|---|---|
-| POST | `/api/register` | Guest. **Always creates an attendee.** |
-| POST | `/api/login` | Guest, throttled (5/min per email and IP) |
-| POST | `/api/logout` | Authenticated: revokes the current token |
-| GET | `/api/me` | Authenticated |
-| GET | `/api/tokens` | Authenticated: own tokens |
-| DELETE | `/api/tokens/{id}` | Authenticated: own tokens only (`$user->tokens()`) |
-| GET | `/api/events` | Public, cached, throttled (60/min per IP) |
-| GET | `/api/events/{event}` | Public if published; the owning organiser can see drafts |
-| GET | `/api/posters/{event}` | `signed` middleware (temporary signed URL) |
-| GET | `/api/organiser/events` | Organiser: own events |
-| POST | `/api/events` | Organiser |
-| PATCH | `/api/events/{event}` | Organiser and `EventPolicy::update` |
-| POST | `/api/events/{event}/publish` | Organiser and `EventPolicy::update` |
-| POST | `/api/events/{event}/poster` | Organiser and `EventPolicy::update` |
-| POST | `/api/bookings` | Attendee, **`Idempotency-Key` required**, throttled (10/min per user) |
-| GET | `/api/bookings` | Attendee: own bookings only |
-| GET | `/api/bookings/{booking}` | Owner only (**404** for anyone else) |
-| POST | `/api/bookings/{booking}/pay` | Owner, returns 202 |
-| POST | `/api/bookings/{booking}/cancel` | Owner and `BookingPolicy::cancel` |
-| POST | `/api/events/{event}/waitlist` | Attendee, only while the event is sold out |
-| DELETE | `/api/events/{event}/waitlist` | Attendee: leave the waitlist |
-| POST | `/api/webhooks/payments` | HMAC only (no Sanctum) |
-| GET | `/api/admin/stats` | Admin |
-| POST | `/api/admin/events/{event}/reports` | Admin |
-| GET | `/api/admin/reports/{report}` | Admin who created it |
-| GET | `/api/admin/reports/{report}/download` | Admin who created it, only when `ready` |
+| POST | `/api/v1/register` | Guest. **Always creates an attendee.** |
+| POST | `/api/v1/login` | Guest, throttled (5/min per email and IP) |
+| POST | `/api/v1/logout` | Authenticated: revokes the current token |
+| GET | `/api/v1/me` | Authenticated |
+| GET | `/api/v1/tokens` | Authenticated: own tokens |
+| DELETE | `/api/v1/tokens/{id}` | Authenticated: own tokens only (`$user->tokens()`) |
+| GET | `/api/v1/events` | Public, cached, throttled (60/min per IP) |
+| GET | `/api/v1/events/{event}` | Public if published; the owning organiser can see drafts |
+| GET | `/api/v1/posters/{event}` | `signed` middleware (temporary signed URL) |
+| GET | `/api/v1/organiser/events` | Organiser: own events |
+| POST | `/api/v1/events` | Organiser |
+| PATCH | `/api/v1/events/{event}` | Organiser and `EventPolicy::update` |
+| POST | `/api/v1/events/{event}/publish` | Organiser and `EventPolicy::update` |
+| POST | `/api/v1/events/{event}/poster` | Organiser and `EventPolicy::update` |
+| POST | `/api/v1/bookings` | Attendee, **`Idempotency-Key` required**, throttled (10/min per user) |
+| GET | `/api/v1/bookings` | Attendee: own bookings only |
+| GET | `/api/v1/bookings/{booking}` | Owner only (**404** for anyone else) |
+| POST | `/api/v1/bookings/{booking}/pay` | Owner, returns 202 |
+| POST | `/api/v1/bookings/{booking}/cancel` | Owner and `BookingPolicy::cancel` |
+| POST | `/api/v1/events/{event}/waitlist` | Attendee, only while the event is sold out |
+| DELETE | `/api/v1/events/{event}/waitlist` | Attendee: leave the waitlist |
+| POST | `/api/v1/webhooks/payments` | HMAC only (no Sanctum) |
+| GET | `/api/v1/admin/stats` | Admin |
+| POST | `/api/v1/admin/events/{event}/reports` | Admin |
+| GET | `/api/v1/admin/reports/{report}` | Admin who created it |
+| GET | `/api/v1/admin/reports/{report}/download` | Admin who created it, only when `ready` |
 
 **Errors:** `{"error": {"code": "...", "message": "..."}}`
 
@@ -302,7 +302,7 @@ An operation that only knows a booking or payment ID first reads it *without* a 
 
 ## 10. Waitlist
 
-- `POST /api/events/{event}/waitlist` is allowed only for a published, upcoming event with `available_seats = 0`. Duplicate joins are blocked by `unique(event_id, user_id)` and return 409.
+- `POST /api/v1/events/{event}/waitlist` is allowed only for a published, upcoming event with `available_seats = 0`. Duplicate joins are blocked by `unique(event_id, user_id)` and return 409.
 - **Notifications do not reserve seats.** A notified user books through the normal hold flow and competes for the released seats like everyone else.
 - On `BookingCancelled` or `BookingExpired`, the `NotifyWaitlist` listener dispatches `NotifyWaitlistEntries(eventId, releasedQuantity, sourceBookingId)`:
   - `ShouldBeUnique`, with `uniqueId = "{event}:{sourceBooking}"`. One release produces exactly one job, even if the listener runs twice.
@@ -318,7 +318,7 @@ An operation that only knows a booking or payment ID first reads it *without* a 
 
 ## 11. Public event listing
 
-`GET /api/events`: published and upcoming events only, paginated. Filters: `from`, `to`, `venue`, `max_price_paise`, `q`.
+`GET /api/v1/events`: published and upcoming events only, paginated. Filters: `from`, `to`, `venue`, `max_price_paise`, `q`.
 
 - **Static page data is cached:** key = `events:list:v{version}:{sha1(normalised query params)}`, TTL 5 min. The version is bumped by `EventPublished` and `EventUpdated`. Organisers are eager-loaded with `with('organiser:id,name')`.
 - **Availability is read live in a single query per page:**
@@ -332,7 +332,7 @@ An operation that only knows a booking or payment ID first reads it *without* a 
 
 ## 12. Admin statistics and reports
 
-### `GET /api/admin/stats`
+### `GET /api/v1/admin/stats`
 | Metric | Definition |
 |---|---|
 | `tickets_sold` | `SUM(bookings.quantity) WHERE status = 'confirmed'` |
@@ -344,7 +344,7 @@ An operation that only knows a booking or payment ID first reads it *without* a 
 - The `InvalidateStatsCache` listener runs on `BookingConfirmed`, `BookingCancelled` and `PaymentRefundRequested`, and clears the global key and the event's key after commit.
 
 ### CSV reports
-- `POST /api/admin/events/{event}/reports` creates a `report_exports` row (`pending`) and dispatches `GenerateSalesReport`.
+- `POST /api/v1/admin/events/{event}/reports` creates a `report_exports` row (`pending`) and dispatches `GenerateSalesReport`.
 - The job (`tries = 3`, backoff) streams rows with `chunkById(500)` and eager loading into a private-disk CSV. It sets `ready`, `path` and `completed_at`. `failed()` sets `failed` and `error`.
 - Download is allowed only for the **admin who created the report** (`ReportExportPolicy`) and only when it's `ready`. The file is streamed, so the path is never exposed.
 

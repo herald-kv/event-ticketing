@@ -34,7 +34,7 @@ it('lets an organiser create a draft event', function (): void {
     $organiser = organiser();
     Sanctum::actingAs($organiser);
 
-    postJson('/api/events', eventPayload())
+    postJson('/api/v1/events', eventPayload())
         ->assertCreated()
         ->assertJsonPath('data.status', 'draft')
         ->assertJsonPath('data.available_seats', 100)
@@ -51,7 +51,7 @@ it('ignores system-managed fields in the payload', function (): void {
     $other = organiser();
     Sanctum::actingAs($organiser);
 
-    postJson('/api/events', eventPayload([
+    postJson('/api/v1/events', eventPayload([
         'available_seats' => 999, 'status' => 'published', 'organiser_id' => $other->id,
     ]))->assertCreated();
 
@@ -64,7 +64,7 @@ it('ignores system-managed fields in the payload', function (): void {
 it('validates event input', function (): void {
     Sanctum::actingAs(organiser());
 
-    postJson('/api/events', eventPayload(['starts_at' => now()->subDay()->toIso8601String(), 'total_seats' => 0, 'price_paise' => -1]))
+    postJson('/api/v1/events', eventPayload(['starts_at' => now()->subDay()->toIso8601String(), 'total_seats' => 0, 'price_paise' => -1]))
         ->assertUnprocessable()
         ->assertJsonStructure(['error' => ['fields' => ['starts_at', 'total_seats', 'price_paise']]]);
 });
@@ -72,7 +72,7 @@ it('validates event input', function (): void {
 it('does not let attendees or admins create events', function (string $role): void {
     Sanctum::actingAs($role === 'admin' ? admin() : attendee());
 
-    postJson('/api/events', eventPayload())->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+    postJson('/api/v1/events', eventPayload())->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
 })->with(['attendee', 'admin']);
 
 it('lets an organiser update their own event', function (): void {
@@ -80,7 +80,7 @@ it('lets an organiser update their own event', function (): void {
     $event = Event::factory()->for($organiser, 'organiser')->create();
     Sanctum::actingAs($organiser);
 
-    patchJson("/api/events/{$event->id}", ['title' => 'Renamed', 'price_paise' => 50_000])
+    patchJson("/api/v1/events/{$event->id}", ['title' => 'Renamed', 'price_paise' => 50_000])
         ->assertOk()
         ->assertJsonPath('data.title', 'Renamed')
         ->assertJsonPath('data.price.paise', 50_000);
@@ -90,8 +90,8 @@ it('does not let an organiser update another organisers event', function (): voi
     $event = Event::factory()->create(['title' => 'Original']);
     Sanctum::actingAs(organiser());
 
-    patchJson("/api/events/{$event->id}", ['title' => 'Hijacked'])->assertForbidden();
-    postJson("/api/events/{$event->id}/publish")->assertForbidden();
+    patchJson("/api/v1/events/{$event->id}", ['title' => 'Hijacked'])->assertForbidden();
+    postJson("/api/v1/events/{$event->id}/publish")->assertForbidden();
 
     expect($event->fresh()?->title)->toBe('Original');
 });
@@ -102,9 +102,9 @@ it('recalculates availability when capacity changes', function (): void {
     Booking::factory()->count(4)->confirmed()->for($event)->create();
     Sanctum::actingAs($organiser);
 
-    patchJson("/api/events/{$event->id}", ['total_seats' => 20])
+    patchJson("/api/v1/events/{$event->id}", ['total_seats' => 20])
         ->assertOk()->assertJsonPath('data.available_seats', 16);
-    patchJson("/api/events/{$event->id}", ['total_seats' => 4])
+    patchJson("/api/v1/events/{$event->id}", ['total_seats' => 4])
         ->assertOk()->assertJsonPath('data.available_seats', 0);
 
     assertInventoryConsistent($event);
@@ -117,7 +117,7 @@ it('cannot reduce capacity below occupied seats', function (): void {
     Booking::factory()->for($event)->create(); // an active hold also occupies a seat
     Sanctum::actingAs($organiser);
 
-    patchJson("/api/events/{$event->id}", ['total_seats' => 3])
+    patchJson("/api/v1/events/{$event->id}", ['total_seats' => 3])
         ->assertUnprocessable()
         ->assertJsonPath('error.code', 'CAPACITY_BELOW_OCCUPIED');
 
@@ -131,7 +131,7 @@ it('keeps the original amount on existing bookings when the price changes', func
     $booking = Booking::factory()->for($event)->create(['amount_paise' => 200_000, 'quantity' => 2]);
     Sanctum::actingAs($organiser);
 
-    patchJson("/api/events/{$event->id}", ['price_paise' => 500_000])->assertOk();
+    patchJson("/api/v1/events/{$event->id}", ['price_paise' => 500_000])->assertOk();
 
     expect($booking->fresh()?->amount_paise)->toBe(200_000);
 });
@@ -142,7 +142,7 @@ it('publishes a draft event', function (): void {
     $event = Event::factory()->draft()->for($organiser, 'organiser')->create();
     Sanctum::actingAs($organiser);
 
-    postJson("/api/events/{$event->id}/publish")
+    postJson("/api/v1/events/{$event->id}/publish")
         ->assertOk()
         ->assertJsonPath('data.status', 'published');
 
@@ -159,7 +159,7 @@ it('cannot publish an invalid event', function (string $state, int $status, stri
     };
     Sanctum::actingAs($organiser);
 
-    postJson("/api/events/{$event->id}/publish")->assertStatus($status)->assertJsonPath('error.code', $code);
+    postJson("/api/v1/events/{$event->id}/publish")->assertStatus($status)->assertJsonPath('error.code', $code);
 })->with([
     ['already published', 409, 'INVALID_STATE'],
     ['already started', 422, 'EVENT_NOT_PUBLISHABLE'],
@@ -171,7 +171,7 @@ it('signals listing caches when a published event changes', function (): void {
     $event = Event::factory()->for($organiser, 'organiser')->create();
     Sanctum::actingAs($organiser);
 
-    patchJson("/api/events/{$event->id}", ['venue' => 'New venue'])->assertOk();
+    patchJson("/api/v1/events/{$event->id}", ['venue' => 'New venue'])->assertOk();
 
     EventBus::assertDispatched(EventUpdated::class);
 });
@@ -181,11 +181,11 @@ it('shows published events publicly but hides drafts from everyone except the ow
     $published = Event::factory()->for($organiser, 'organiser')->create();
     $draft = Event::factory()->draft()->for($organiser, 'organiser')->create();
 
-    getJson("/api/events/{$published->id}")->assertOk()->assertJsonPath('data.organiser.id', $organiser->id);
-    getJson("/api/events/{$draft->id}")->assertNotFound();
+    getJson("/api/v1/events/{$published->id}")->assertOk()->assertJsonPath('data.organiser.id', $organiser->id);
+    getJson("/api/v1/events/{$draft->id}")->assertNotFound();
 
     $token = $organiser->createToken('t')->plainTextToken;
-    getJson("/api/events/{$draft->id}", ['Authorization' => "Bearer {$token}"])->assertOk();
+    getJson("/api/v1/events/{$draft->id}", ['Authorization' => "Bearer {$token}"])->assertOk();
 });
 
 it('lists only the organisers own events', function (): void {
@@ -194,5 +194,5 @@ it('lists only the organisers own events', function (): void {
     Event::factory()->create();
     Sanctum::actingAs($organiser);
 
-    getJson('/api/organiser/events')->assertOk()->assertJsonCount(2, 'data');
+    getJson('/api/v1/organiser/events')->assertOk()->assertJsonCount(2, 'data');
 });

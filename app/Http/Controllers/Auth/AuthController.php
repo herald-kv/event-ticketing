@@ -20,6 +20,9 @@ final class AuthController extends Controller
 {
     public function __construct(private readonly AuthService $auth) {}
 
+    /**
+     * @unauthenticated
+     */
     public function register(RegisterRequest $request): JsonResponse
     {
         ['user' => $user, 'token' => $token] = $this->auth->register(RegisterUserData::fromRequest($request));
@@ -27,6 +30,9 @@ final class AuthController extends Controller
         return response()->json(['user' => new UserResource($user), 'token' => $token], 201);
     }
 
+    /**
+     * @unauthenticated
+     */
     public function login(LoginRequest $request): JsonResponse
     {
         ['user' => $user, 'token' => $token] = $this->auth->login(

@@ -58,7 +58,7 @@ Finish with the code walk-through in section 13 below.
 Open a terminal (the demo shell) and paste these helpers once:
 ```bash
 cd ~/Desktop/"H r D"/Projects/interviews/airalo/event-ticketing
-B=http://localhost:8080/api
+B=http://localhost:8080/api/v1
 J=(-H 'Accept: application/json' -H 'Content-Type: application/json')
 tok() { curl -s -X POST $B/login "${J[@]}" -d "{\"email\":\"$1@event-ticketing.test\",\"password\":\"password\"}" | jq -r .token; }
 api() { local t=$1; shift; local c; c=$(curl -s -o /tmp/et_body -D /tmp/et_head -w '%{http_code}' "${J[@]}" -H "Authorization: Bearer $t" "$@"); echo "HTTP $c $(grep -i '^idempotent-replayed' /tmp/et_head | tr -d '\r')"; jq . /tmp/et_body 2>/dev/null || cat /tmp/et_body; }

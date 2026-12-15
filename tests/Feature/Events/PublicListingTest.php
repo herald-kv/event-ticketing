@@ -15,7 +15,7 @@ it('lists only published, upcoming events in date order', function (): void {
     Event::factory()->draft()->create();
     Event::factory()->past()->create();
 
-    getJson('/api/events')
+    getJson('/api/v1/events')
         ->assertOk()
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.id', $sooner->id)
@@ -41,19 +41,19 @@ it('filters by date range, venue, maximum price and text', function (): void {
         'q' => 'jazz',
     ]);
 
-    getJson("/api/events?{$query}")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $match->id);
+    getJson("/api/v1/events?{$query}")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $match->id);
 });
 
 it('treats LIKE wildcards in search literally', function (): void {
     Event::factory()->create(['title' => '100% Comedy']);
     Event::factory()->create(['title' => 'Plain Show']);
 
-    getJson('/api/events?q='.urlencode('100%'))->assertOk()->assertJsonCount(1, 'data');
-    getJson('/api/events?q='.urlencode('%'))->assertOk()->assertJsonCount(1, 'data');
+    getJson('/api/v1/events?q='.urlencode('100%'))->assertOk()->assertJsonCount(1, 'data');
+    getJson('/api/v1/events?q='.urlencode('%'))->assertOk()->assertJsonCount(1, 'data');
 });
 
 it('validates filters', function (): void {
-    getJson('/api/events?per_page=500&to=2020-01-01&from=2030-01-01')
+    getJson('/api/v1/events?per_page=500&to=2020-01-01&from=2030-01-01')
         ->assertUnprocessable()
         ->assertJsonStructure(['error' => ['fields' => ['per_page', 'to']]]);
 });
@@ -61,7 +61,7 @@ it('validates filters', function (): void {
 it('paginates', function (): void {
     Event::factory()->count(7)->create();
 
-    getJson('/api/events?per_page=5&page=2')
+    getJson('/api/v1/events?per_page=5&page=2')
         ->assertOk()
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('meta.total', 7)
@@ -70,35 +70,35 @@ it('paginates', function (): void {
 
 it('serves fresh availability even when the page is cached', function (): void {
     $event = Event::factory()->seats(10)->create();
-    getJson('/api/events')->assertJsonPath('data.0.available_seats', 10); // page now cached
+    getJson('/api/v1/events')->assertJsonPath('data.0.available_seats', 10); // page now cached
 
     hold(attendee(), $event->id, 3)->assertCreated();
 
-    getJson('/api/events')->assertJsonPath('data.0.available_seats', 7)->assertJsonPath('data.0.sold_out', false);
+    getJson('/api/v1/events')->assertJsonPath('data.0.available_seats', 7)->assertJsonPath('data.0.sold_out', false);
 });
 
 it('invalidates cached pages when an event is published or updated', function (): void {
     $organiser = organiser();
     $draft = Event::factory()->draft()->for($organiser, 'organiser')->create();
     Event::factory()->create();
-    getJson('/api/events')->assertJsonCount(1, 'data');
+    getJson('/api/v1/events')->assertJsonCount(1, 'data');
 
     app(EventService::class)->publish($draft);
-    getJson('/api/events')->assertJsonCount(2, 'data');
+    getJson('/api/v1/events')->assertJsonCount(2, 'data');
 
     app(EventService::class)->update($draft, new UpdateEventData(title: 'Renamed'));
-    getJson('/api/events')->assertJsonFragment(['title' => 'Renamed']);
+    getJson('/api/v1/events')->assertJsonFragment(['title' => 'Renamed']);
 });
 
 it('uses a constant number of queries regardless of page size (no N+1)', function (int $events): void {
     Event::factory()->count($events)->create();
 
     DB::enableQueryLog();
-    getJson('/api/events?per_page=50')->assertOk()->assertJsonCount($events, 'data');
+    getJson('/api/v1/events?per_page=50')->assertOk()->assertJsonCount($events, 'data');
     $cold = count(DB::getQueryLog());
 
     DB::flushQueryLog();
-    getJson('/api/events?per_page=50')->assertOk();
+    getJson('/api/v1/events?per_page=50')->assertOk();
     $warm = count(DB::getQueryLog());
 
     // Cold: count + page + organisers + availability. Warm (cached): availability only.
@@ -107,8 +107,8 @@ it('uses a constant number of queries regardless of page size (no N+1)', functio
 
 it('rate limits the public listing', function (): void {
     foreach (range(1, 60) as $_) {
-        getJson('/api/events')->assertOk();
+        getJson('/api/v1/events')->assertOk();
     }
 
-    getJson('/api/events')->assertTooManyRequests()->assertJsonPath('error.code', 'TOO_MANY_REQUESTS');
+    getJson('/api/v1/events')->assertTooManyRequests()->assertJsonPath('error.code', 'TOO_MANY_REQUESTS');
 });

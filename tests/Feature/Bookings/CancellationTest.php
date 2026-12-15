@@ -29,7 +29,7 @@ it('cancels a held booking and returns its seats', function (): void {
     $booking = bookingFor($event);
     Sanctum::actingAs($booking->user);
 
-    postJson("/api/bookings/{$booking->id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
 
     expect($event->fresh()?->available_seats)->toBe(5);
     EventBus::assertDispatched(BookingCancelled::class, fn (BookingCancelled $e): bool => $e->quantity === 2);
@@ -43,7 +43,7 @@ it('cancels a confirmed booking and refunds the payment', function (): void {
     $payment = Payment::factory()->succeeded()->for($booking)->create(['amount_paise' => $booking->amount_paise]);
     Sanctum::actingAs($booking->user);
 
-    postJson("/api/bookings/{$booking->id}/cancel")->assertOk();
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertOk();
 
     expect($payment->fresh()?->status)->toBe(PaymentStatus::Refunded)
         ->and($event->fresh()?->available_seats)->toBe(5);
@@ -55,8 +55,8 @@ it('restores seats only once when cancelled twice', function (): void {
     $booking = bookingFor($event);
     Sanctum::actingAs($booking->user);
 
-    postJson("/api/bookings/{$booking->id}/cancel")->assertOk();
-    postJson("/api/bookings/{$booking->id}/cancel")->assertConflict()->assertJsonPath('error.code', 'BOOKING_NOT_CANCELLABLE');
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertOk();
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertConflict()->assertJsonPath('error.code', 'BOOKING_NOT_CANCELLABLE');
 
     expect($event->fresh()?->available_seats)->toBe(5);
     assertInventoryConsistent($event);
@@ -78,11 +78,11 @@ it('allows cancelling a paid booking exactly 24 hours before the event but not o
     $rejected = confirmedBookingFor($event);
 
     Sanctum::actingAs($allowed->user);
-    postJson("/api/bookings/{$allowed->id}/cancel")->assertOk();
+    postJson("/api/v1/bookings/{$allowed->id}/cancel")->assertOk();
 
     travel(1)->second();
     Sanctum::actingAs($rejected->user);
-    postJson("/api/bookings/{$rejected->id}/cancel")
+    postJson("/api/v1/bookings/{$rejected->id}/cancel")
         ->assertUnprocessable()->assertJsonPath('error.code', 'CANCELLATION_WINDOW_CLOSED');
 
     expect($rejected->fresh()?->status)->toBe(BookingStatus::Confirmed)
@@ -95,7 +95,7 @@ it('lets an unpaid hold be released inside the 24-hour window and returns its se
     $booking = bookingFor($event, 2);
     Sanctum::actingAs($booking->user);
 
-    postJson("/api/bookings/{$booking->id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
 
     expect($event->fresh()?->available_seats)->toBe(5);
     assertInventoryConsistent($event);
@@ -105,7 +105,7 @@ it('does not let anyone else cancel a booking', function (): void {
     $booking = bookingFor(Event::factory()->create());
     Sanctum::actingAs(attendee());
 
-    postJson("/api/bookings/{$booking->id}/cancel")->assertNotFound();
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertNotFound();
     expect($booking->fresh()?->status)->toBe(BookingStatus::Held);
 });
 
@@ -115,7 +115,7 @@ it('reports a lapsed hold as expired instead of cancelling it', function (): voi
     Sanctum::actingAs($booking->user);
     travel(BookingService::HOLD_MINUTES)->minutes();
 
-    postJson("/api/bookings/{$booking->id}/cancel")->assertUnprocessable()->assertJsonPath('error.code', 'HOLD_EXPIRED');
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertUnprocessable()->assertJsonPath('error.code', 'HOLD_EXPIRED');
 
     expect($booking->fresh()?->status)->toBe(BookingStatus::Expired);
     assertInventoryConsistent($event);

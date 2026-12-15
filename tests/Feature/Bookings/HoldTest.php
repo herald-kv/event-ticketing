@@ -101,10 +101,10 @@ it('shows a booking only to its owner', function (): void {
     $booking = Booking::query()->sole();
 
     Sanctum::actingAs($owner);
-    getJson("/api/bookings/{$booking->id}")->assertOk()->assertJsonPath('data.event.id', $event->id);
+    getJson("/api/v1/bookings/{$booking->id}")->assertOk()->assertJsonPath('data.event.id', $event->id);
 
     Sanctum::actingAs(attendee());
-    getJson("/api/bookings/{$booking->id}")->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
+    getJson("/api/v1/bookings/{$booking->id}")->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
 });
 
 it('lists only the callers own bookings', function (): void {
@@ -115,7 +115,7 @@ it('lists only the callers own bookings', function (): void {
     hold(attendee(), $event->id, 1, 'c')->assertCreated();
 
     Sanctum::actingAs($me);
-    getJson('/api/bookings')->assertOk()->assertJsonCount(2, 'data');
+    getJson('/api/v1/bookings')->assertOk()->assertJsonCount(2, 'data');
 });
 
 it('reports a lapsed hold as expired before the sweeper runs', function (): void {
@@ -126,5 +126,5 @@ it('reports a lapsed hold as expired before the sweeper runs', function (): void
     travel(11)->minutes();
 
     Sanctum::actingAs($user);
-    getJson("/api/bookings/{$booking->id}")->assertOk()->assertJsonPath('data.status', 'expired');
+    getJson("/api/v1/bookings/{$booking->id}")->assertOk()->assertJsonPath('data.status', 'expired');
 });

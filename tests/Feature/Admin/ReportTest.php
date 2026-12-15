@@ -28,15 +28,15 @@ it('generates a private CSV report through a queued job', function (): void {
     $admin = admin();
     Sanctum::actingAs($admin);
 
-    $response = postJson("/api/admin/events/{$event->id}/reports")->assertAccepted();
+    $response = postJson("/api/v1/admin/events/{$event->id}/reports")->assertAccepted();
 
     $report = ReportExport::query()->findOrFail($response->json('data.id'));
     expect($report->status)->toBe(ReportStatus::Ready); // sync queue in tests
 
-    getJson("/api/admin/reports/{$report->id}")->assertOk()->assertJsonPath('data.status', 'ready')
+    getJson("/api/v1/admin/reports/{$report->id}")->assertOk()->assertJsonPath('data.status', 'ready')
         ->assertJsonMissingPath('data.path');
 
-    $csv = get("/api/admin/reports/{$report->id}/download")->assertOk()->streamedContent();
+    $csv = get("/api/v1/admin/reports/{$report->id}/download")->assertOk()->streamedContent();
     $rows = array_map(str_getcsv(...), array_filter(explode("\n", $csv)));
 
     expect($rows)->toHaveCount(2)
@@ -75,27 +75,27 @@ it('only lets the requesting admin see and download a report', function (): void
     dispatch_sync(new GenerateSalesReport($report->id));
 
     Sanctum::actingAs(admin()); // a different admin
-    getJson("/api/admin/reports/{$report->id}")->assertNotFound();
-    get("/api/admin/reports/{$report->id}/download", ['Accept' => 'application/json'])->assertNotFound();
+    getJson("/api/v1/admin/reports/{$report->id}")->assertNotFound();
+    get("/api/v1/admin/reports/{$report->id}/download", ['Accept' => 'application/json'])->assertNotFound();
 
     Sanctum::actingAs($report->admin);
-    get("/api/admin/reports/{$report->id}/download")->assertOk();
+    get("/api/v1/admin/reports/{$report->id}/download")->assertOk();
 });
 
 it('is admin only', function (): void {
     $event = Event::factory()->create();
     Sanctum::actingAs(organiser());
 
-    postJson("/api/admin/events/{$event->id}/reports")->assertForbidden();
+    postJson("/api/v1/admin/events/{$event->id}/reports")->assertForbidden();
 });
 
 it('refuses downloads until the report is ready', function (): void {
     Queue::fake([GenerateSalesReport::class]);
     $admin = admin();
     Sanctum::actingAs($admin);
-    $id = postJson('/api/admin/events/'.Event::factory()->create()->id.'/reports')->assertAccepted()->json('data.id');
+    $id = postJson('/api/v1/admin/events/'.Event::factory()->create()->id.'/reports')->assertAccepted()->json('data.id');
 
-    getJson("/api/admin/reports/{$id}/download")->assertConflict()->assertJsonPath('error.code', 'REPORT_NOT_READY');
+    getJson("/api/v1/admin/reports/{$id}/download")->assertConflict()->assertJsonPath('error.code', 'REPORT_NOT_READY');
     Queue::assertPushed(GenerateSalesReport::class);
 });
 

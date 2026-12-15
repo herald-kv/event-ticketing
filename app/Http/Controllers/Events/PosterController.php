@@ -15,6 +15,8 @@ final class PosterController extends Controller
     /**
      * Reached only through a temporary signed URL (the `signed` middleware
      * verifies the signature and expiry). The storage path is never exposed.
+     *
+     * @unauthenticated
      */
     public function show(Event $event): StreamedResponse
     {

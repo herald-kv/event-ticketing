@@ -25,7 +25,7 @@ function joinWaitlist(User $user, Event $event): TestResponse
 {
     Sanctum::actingAs($user);
 
-    return postJson("/api/events/{$event->id}/waitlist");
+    return postJson("/api/v1/events/{$event->id}/waitlist");
 }
 
 it('lets attendees join the waitlist of a sold-out event in order', function (): void {
@@ -55,8 +55,8 @@ it('lets a user leave the waitlist', function (): void {
     $user = attendee();
     joinWaitlist($user, $event)->assertCreated();
 
-    deleteJson("/api/events/{$event->id}/waitlist")->assertNoContent();
-    deleteJson("/api/events/{$event->id}/waitlist")->assertNotFound();
+    deleteJson("/api/v1/events/{$event->id}/waitlist")->assertNoContent();
+    deleteJson("/api/v1/events/{$event->id}/waitlist")->assertNotFound();
 });
 
 it('notifies waitlisted users in FIFO order, one per released seat', function (): void {
@@ -71,7 +71,7 @@ it('notifies waitlisted users in FIFO order, one per released seat', function ()
 
     // Cancelling releases 3 seats: all three people waiting are told.
     Sanctum::actingAs($holder);
-    postJson("/api/bookings/{$booking->id}/cancel")->assertOk();
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertOk();
 
     Notification::assertSentTo([$first, $second, $third], SeatsAvailableNotification::class);
     expect(WaitlistEntry::query()->whereNull('notified_at')->count())->toBe(0);
@@ -116,7 +116,7 @@ it('does not reserve seats for notified users', function (): void {
     joinWaitlist($waiting, $event)->assertCreated();
 
     Sanctum::actingAs($holder);
-    postJson("/api/bookings/{$booking->id}/cancel")->assertOk();
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertOk();
 
     // Someone who was never on the waitlist can still take the seat first.
     hold(attendee(), $event->id, 1, 'faster')->assertCreated();
@@ -130,7 +130,7 @@ it('queues the notification job when seats are released', function (): void {
     $booking = app(BookingService::class)->hold($holder, new HoldTicketsData($event->id, 2, 'k'));
 
     Sanctum::actingAs($holder);
-    postJson("/api/bookings/{$booking->id}/cancel")->assertOk();
+    postJson("/api/v1/bookings/{$booking->id}/cancel")->assertOk();
 
     Queue::assertPushed(NotifyWaitlistEntries::class, fn (NotifyWaitlistEntries $job): bool => $job->eventId === $event->id
         && $job->releasedSeats === 2
