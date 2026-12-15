@@ -317,9 +317,16 @@ function renderActors() {
   $('#actors').innerHTML = ACTORS.map((a) => `<button class="actor ${a.id === S.actor ? 'active' : ''}" data-actor="${a.id}">${esc(a.label)}<small>${a.role}</small></button>`).join('');
 }
 
+// Drafts are not public: list them for the organiser in the top bar, or for
+// organiser1 while the Organiser tab (which always acts as organiser1) is open.
+function draftOwner() {
+  if (actorInfo(S.actor).role === 'organiser') return S.actor;
+  return S.tab === 'Organiser' ? 'organiser1' : null;
+}
+
 function allEvents() {
   const map = new Map(S.events.map((e) => [e.id, e]));
-  if (actorInfo(S.actor).role === 'organiser') for (const e of S.ownEvents) if (!map.has(e.id)) map.set(e.id, e);
+  if (draftOwner()) for (const e of S.ownEvents) if (!map.has(e.id)) map.set(e.id, e);
   return [...map.values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at) || a.id - b.id);
 }
 
@@ -409,8 +416,9 @@ function renderTabs() {
 async function loadEvents() {
   const r = await call('GET', '/events?per_page=50', { log: false });
   if (r.status === 200) S.events = r.json.data;
-  if (actorInfo(S.actor).role === 'organiser') {
-    const own = await call('GET', '/organiser/events', { actor: S.actor, log: false });
+  const owner = draftOwner();
+  if (owner) {
+    const own = await call('GET', '/organiser/events', { actor: owner, log: false });
     if (own.status === 200) S.ownEvents = own.json.data;
   }
   if (S.selected === null && S.events.length) S.selected = S.events[0].id;
@@ -647,7 +655,7 @@ document.addEventListener('click', async (ev) => {
     await tokenFor(S.actor);
     await refresh();
   } else if (t.dataset.tab) {
-    S.tab = t.dataset.tab; renderTabs();
+    S.tab = t.dataset.tab; renderTabs(); await loadEvents();
   } else if (t.dataset.event) {
     S.selected = +t.dataset.event; renderEvents();
   } else if (t.dataset.act && actions[t.dataset.act]) {
