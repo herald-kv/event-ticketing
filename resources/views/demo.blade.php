@@ -46,7 +46,9 @@
   .pane p.hint { color: var(--muted); margin: 4px 0 10px; font-size: 13px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
   label.f { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
-  input[type=text], input[type=number] { border: 1px solid #d1d5db; border-radius: 6px; padding: 5px 8px; font: inherit; width: 120px; }
+  input[type=text], input[type=number], input[type=datetime-local] { border: 1px solid #d1d5db; border-radius: 6px; padding: 5px 8px; font: inherit; width: 120px; }
+  input[type=datetime-local] { width: 190px; } input.wide { width: 200px; }
+  .edit-box { border-top: 1px solid #e5e7eb; margin-top: 12px; padding-top: 8px; }
   input.key { width: 170px; font-family: ui-monospace, monospace; font-size: 12px; }
   button.btn { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; }
   button.btn:hover { border-color: var(--brand); color: var(--brand); }
@@ -159,10 +161,20 @@
         <button class="btn primary" data-act="ev-create">Create draft</button>
         <button class="btn" data-act="ev-publish">Publish selected</button>
       </div>
-      <div class="row">
-        <label class="f">New capacity <input type="number" id="ev-capacity" value="1" min="1"></label>
-        <button class="btn" data-act="ev-capacity">Change capacity of selected</button>
-        <button class="btn danger" data-act="ev-hijack">Edit another organiser's event</button>
+      <div class="edit-box">
+        <p class="hint" id="edit-for">Edit selected event: select an event on the left.</p>
+        <div class="row">
+          <label class="f">Title <input type="text" class="wide" id="ed-title"></label>
+          <label class="f">Venue <input type="text" id="ed-venue"></label>
+          <label class="f">Starts at <input type="datetime-local" id="ed-starts"></label>
+          <label class="f">Seats (capacity) <input type="number" id="ed-seats" min="1"></label>
+          <label class="f">Price (₹) <input type="number" id="ed-price" min="0" step="0.01"></label>
+        </div>
+        <div class="row">
+          <button class="btn primary" data-act="ev-save">Save changes (PATCH changed fields)</button>
+          <button class="btn" data-act="ev-reload">Reset form</button>
+          <button class="btn danger" data-act="ev-hijack">Edit another organiser's event</button>
+        </div>
       </div>
       <div class="row">
         <label class="f">Poster (jpg/png/webp) <input type="file" id="ev-poster" accept="image/*"></label>
@@ -218,7 +230,7 @@ const ACTORS = [
 ];
 const TABS = ['Book', 'Stampede', 'Waitlist', 'Organiser', 'Admin', 'Security'];
 const S = {
-  actor: 'attendee1', tokens: {}, users: {}, events: [], ownEvents: [], selected: null,
+  actor: 'attendee1', tokens: {}, users: {}, events: [], ownEvents: [], selected: null, editFor: undefined,
   bookings: [], failedAttempts: {}, tab: 'Book',
 };
 
@@ -342,7 +354,7 @@ function renderEvents() {
     const badges = [
       e.status === 'draft' ? '<span class="badge b-draft">draft</span>' : '',
       e.sold_out && e.status !== 'draft' ? '<span class="badge b-soldout">sold out</span>' : '',
-      hours < 24 ? '<span class="badge b-pending">&lt; 24h</span>' : '',
+      hours < 0 ? '<span class="badge b-draft">past</span>' : hours < 24 ? '<span class="badge b-pending">&lt; 24h</span>' : '',
     ].join(' ');
     return `<tr class="event ${e.id === S.selected ? 'selected' : ''}" data-event="${e.id}">
       <td><div class="title">#${e.id} ${esc(e.title)} ${badges}</div>
@@ -353,9 +365,40 @@ function renderEvents() {
   $('#events').innerHTML = rows || '<tr><td class="muted">No upcoming events.</td></tr>';
 
   const sel = selectedEvent();
+  if ((sel?.id ?? null) !== S.editFor) fillEditForm(sel);
   $('#selected-event').innerHTML = sel
     ? `Selected: <b>#${sel.id} ${esc(sel.title)}</b> · ${sel.available_seats}/${sel.total_seats} seats left · ${esc(sel.price.formatted)}`
     : 'Select an event on the left.';
+}
+
+function localInput(iso) {
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fillEditForm(e) {
+  S.editFor = e?.id ?? null;
+  $('#ed-title').value = e?.title ?? '';
+  $('#ed-venue').value = e?.venue ?? '';
+  $('#ed-starts').value = e ? localInput(e.starts_at) : '';
+  $('#ed-seats').value = e?.total_seats ?? '';
+  $('#ed-price').value = e ? e.price.paise / 100 : '';
+  const owner = e?.organiser?.name ? ` (owner: ${esc(e.organiser.name)})` : '';
+  $('#edit-for').innerHTML = e
+    ? `Edit selected event <b>#${e.id} ${esc(e.title)}</b>${owner}. Saves as <b>Organiser 1</b>: someone else's event gives 403.`
+    : 'Edit selected event: select an event on the left.';
+}
+
+/** Only the fields that differ from the selected event, as the API expects them. */
+function editedFields(e) {
+  const changed = {};
+  const title = $('#ed-title').value.trim(); if (title !== e.title) changed.title = title;
+  const venue = $('#ed-venue').value.trim(); if (venue !== e.venue) changed.venue = venue;
+  if ($('#ed-starts').value && $('#ed-starts').value !== localInput(e.starts_at)) changed.starts_at = new Date($('#ed-starts').value).toISOString();
+  const seats = +$('#ed-seats').value; if (seats !== e.total_seats) changed.total_seats = seats;
+  const paise = Math.round(+$('#ed-price').value * 100); if (paise !== e.price.paise) changed.price_paise = paise;
+  return changed;
 }
 
 function renderBookings() {
@@ -545,7 +588,14 @@ const actions = {
     if (r.status === 201) { S.selected = r.json.data.id; S.ownEvents.push(r.json.data); }
   },
   async 'ev-publish'() { await call('POST', `/events/${requireEvent().id}/publish`, { actor: 'organiser1' }); },
-  async 'ev-capacity'() { await call('PATCH', `/events/${requireEvent().id}`, { actor: 'organiser1', body: { total_seats: +$('#ev-capacity').value } }); },
+  async 'ev-save'() {
+    const e = requireEvent();
+    const body = editedFields(e);
+    if (!Object.keys(body).length) { alert('Nothing changed: edit a field first.'); return; }
+    const r = await call('PATCH', `/events/${e.id}`, { actor: 'organiser1', body, note: 'changed: ' + Object.keys(body).join(', ') });
+    if (r.status === 200) { S.editFor = undefined; await loadEvents(); }
+  },
+  async 'ev-reload'() { fillEditForm(selectedEvent()); },
   async 'ev-hijack'() {
     await tokenFor('organiser1');
     const me = S.users.organiser1.id;
