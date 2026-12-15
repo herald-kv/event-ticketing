@@ -19,6 +19,7 @@ Then:
 - Run `make worker` in a terminal and keep it **visible** next to the browser: the audience sees jobs run live.
 - Run `make schedule` in another terminal.
 - Open http://localhost:8080/demo and Mailpit (the link is in the console header).
+- Open the API docs at http://localhost:8080/docs/api in another tab.
 - Open these editor tabs:
   - `app/Services/BookingService.php`
   - `app/Services/IdempotencyService.php`
@@ -33,6 +34,7 @@ Then:
 
 | # | Where in the console | Click | What to point out |
 |---|---|---|---|
+| 0 | **API docs** tab (http://localhost:8080/docs/api) | *POST /login* → *Try It* with `attendee1@event-ticketing.test` / `password` → copy the token → open *GET /bookings* → paste the token as the Bearer token → *Send* | Every endpoint is listed under `/api/v1`, with request fields, response shapes and error codes. "Scramble builds this from the routes, FormRequests and Resources, so it can't drift from the validation rules. Public endpoints show no lock." |
 | 1 | Event #4, **Book** tab | *Hold seats* → *Retry same request* → *Same key, different quantity* → *No Idempotency-Key* | Log: 201, then 201 with `Idempotent-Replayed: true` (same id), then 409 `IDEMPOTENCY_KEY_REUSED`, then 400. Seats drop only once. The bookings panel shows the 10-minute countdown. |
 | 2 | Bookings panel | *Pay* | 202. The worker terminal runs the provider job, the booking turns **confirmed**, and Mailpit receives the email. |
 | 3 | Same booking | *Replay webhook*, *Tampered webhook*, *Wrong amount* | `duplicate` ×2 (exactly-once), 401 `INVALID_SIGNATURE`, 422 `AMOUNT_MISMATCH`. The provider's requests are signed with HMAC on the server; the browser never sees the secret. |
@@ -49,7 +51,7 @@ Then:
 
 Finish with the code walk-through in section 13 below.
 
-**Short on time?** Do rows 1, 2, 4, 5, 8 and 12, then the code.
+**Short on time?** Do rows 0, 1, 2, 4, 5, 8 and 12, then the code.
 
 ---
 
@@ -84,9 +86,11 @@ Seeded event ids (after a fresh seed):
 
 Show `README.md`, section "How the guarantees are enforced", and `git log --oneline`: one commit per phase.
 
+Then open **http://localhost:8080/docs/api**: the full API, versioned under `/api/v1`, generated from the code. Use *Try It* on `POST /login` for one call, then return to the terminal.
+
 ## 2. Quality gates (1 min)
 ```bash
-make ci        # Pint, Larastan level 6, composer audit, 196 tests on PostgreSQL (~60s)
+make ci        # Pint, Larastan level 6, composer audit, 198 tests on PostgreSQL (~60s)
 ```
 Talking point: the tests run on **PostgreSQL, not SQLite**, because locking can only be tested on the real database.
 
@@ -210,6 +214,7 @@ art demo:failed-job --recover && art queue:retry all        # terminal 2: DONE
 ## Questions to expect
 - **Why lock the event row rather than use an atomic `UPDATE … WHERE available >= n`?** An atomic decrement also works for the counter. But the lock also serialises expiry, cancellation, confirmation and capacity changes, which have to read and write several rows consistently.
 - **Why PostgreSQL?** Real partial unique indexes (`UNIQUE (booking_id) WHERE status = 'succeeded'`) express "one successful payment per booking" directly, and `SELECT … FOR UPDATE` row locks work the same way. One Postgres-specific detail: a failed INSERT aborts the surrounding transaction, so inserts that may hit a unique key on purpose (webhook dedup, idempotency claim) run inside a savepoint.
+- **How is the API documented and versioned?** Routes are mounted under `/api/v1` (`apiPrefix` in `bootstrap/app.php`). Scramble generates the OpenAPI 3.1 spec from the code, with the UI at `/docs/api` and the raw spec at `/docs/api.json`. A breaking change would go in a v2 route file with its own prefix, and v1 clients keep working. The spec can be exported (`artisan scramble:export`) for Postman or client generation.
 - **Redis down?** Correctness doesn't depend on Redis. The idempotency lock is only a shortcut; the database decides.
 - **Seat selection?** Out of scope by design. It would need a seats table, locking the chosen seat rows in id order, and the same hold, expiry and webhook flow.
 - **Scaling?** Event-row contention only happens per event. Hot events could use sharded counters or a queue-based reservation system.
