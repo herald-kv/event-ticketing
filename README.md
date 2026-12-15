@@ -69,7 +69,7 @@ The seeded events are:
 - published events
 - draft events
 - a past event
-- an event starting in 12 hours, so the cancellation window is closed
+- an event starting in 12 hours, so the cancellation window for paid bookings is closed
 - a **5-seat event** for the stampede demo
 - a genuinely **sold-out** event, for the waitlist
 
@@ -95,7 +95,7 @@ Every error has the same shape: `{"error": {"code": "SOLD_OUT", "message": "..."
 | POST | `/api/bookings` | attendee | **`Idempotency-Key` header required**; returns 201 with the hold |
 | GET | `/api/bookings`, `/api/bookings/{id}` | owner | someone else's booking returns 404 |
 | POST | `/api/bookings/{id}/pay` | owner | returns 202; the webhook confirms the booking |
-| POST | `/api/bookings/{id}/cancel` | owner | up to 24 hours before the event |
+| POST | `/api/bookings/{id}/cancel` | owner | paid bookings: up to 24 hours before the event; unpaid holds: any time |
 | POST/DELETE | `/api/events/{id}/waitlist` | attendee | joining is only possible while the event is sold out |
 | POST | `/api/webhooks/payments` | HMAC | `X-Signature: t=…,v1=…` |
 | GET | `/api/admin/stats[?event_id=]` | admin | tickets sold and revenue, cached |

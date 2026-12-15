@@ -14,7 +14,7 @@ A backend ticketing platform:
 - Attendees browse events and hold a **quantity** of tickets for 10 minutes.
 - A simulated payment provider confirms the payment through an HMAC-signed webhook.
 - Unpaid holds expire and release their seats.
-- Attendees can cancel up to 24 hours before the event.
+- Attendees can cancel a paid booking up to 24 hours before the event. An unpaid hold can be released at any time (decided 2026-12-15: the cutoff is a refund policy).
 - When an event is sold out, users can join a waitlist. Waitlisted users are notified in FIFO order when seats are released.
 - Admins see cached statistics and can generate CSV sales reports.
 
@@ -207,12 +207,12 @@ An operation that only knows a booking or payment ID first reads it *without* a 
 | **Pay** | Lock the event, booking and the latest payment. Booking must be `held` and the hold not expired (otherwise lazily expire it and return `HOLD_EXPIRED`). Reuse the pending attempt, or create attempt `n+1` if the last one failed. Dispatch the provider job after commit. |
 | **Webhook** | Insert into `processed_webhooks` (a duplicate means no-op and 200). Lock the event, booking and payment attempt, then apply the rules in §8. |
 | **Expire** (job or lazy) | Lock the event and booking. Re-check `held` and `hold_expires_at <= now`. Mark `expired` and restore seats. |
-| **Cancel** | Lock the event and booking. Status must be `held` or `confirmed`, and the 24h rule must pass. Mark `cancelled`, restore seats, and mark a succeeded payment `refund_pending`. |
+| **Cancel** | Lock the event and booking. Status must be `held` or `confirmed`; for `confirmed`, the 24h rule must pass. Mark `cancelled`, restore seats, and mark a succeeded payment `refund_pending`. |
 
 - **Seats are restored exactly once:** only during a held/confirmed → terminal transition, re-checked under the lock. A second attempt sees the terminal status and does nothing.
 - **Single definition of "expired":** `Booking::isHoldExpired()` means `hold_expires_at <= now()`.
 - **Two expiry mechanisms:** lazy expiry in hold, pay and webhook processing keeps availability correct even if the scheduler is down. `ReleaseExpiredHolds` is the recovery sweep.
-- **Cancellation boundary:** allowed if `now <= starts_at − 24h`. Exactly 24h before is allowed; 1 second later is rejected.
+- **Cancellation boundary (paid bookings):** allowed if `now <= starts_at − 24h`. Exactly 24h before is allowed; 1 second later is rejected.
 - **Side effects run after commit:** events, jobs, mail and cache invalidation never fire for a transaction that rolled back.
 
 ---

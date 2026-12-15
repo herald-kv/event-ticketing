@@ -96,7 +96,7 @@ final class ApiException extends RuntimeException
 
     public static function cancellationWindowClosed(): self
     {
-        return new self('CANCELLATION_WINDOW_CLOSED', 'Bookings can only be cancelled up to 24 hours before the event.', 422);
+        return new self('CANCELLATION_WINDOW_CLOSED', 'Paid bookings can only be cancelled up to 24 hours before the event.', 422);
     }
 
     public static function invalidSignature(): self

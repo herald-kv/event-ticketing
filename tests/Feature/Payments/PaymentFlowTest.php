@@ -271,6 +271,21 @@ it('refunds a successful payment that arrives after the hold lapsed', function (
     assertInventoryConsistent($payment->booking->event);
 });
 
+it('refunds a payment that succeeds after its hold was cancelled inside the 24-hour window', function (): void {
+    $event = Event::factory()->seats(5)->create(['price_paise' => 50_000, 'starts_at' => now()->addHours(3)]);
+    $booking = app(BookingService::class)->hold(attendee(), new HoldTicketsData($event->id, 2, (string) Str::uuid()));
+    $payment = pendingPayment($booking);
+
+    app(BookingService::class)->cancel($booking); // unpaid hold: allowed inside 24h
+
+    sendWebhook(webhookPayload($payment))->assertOk()->assertJsonPath('outcome', 'late_payment_refunded');
+
+    expect($booking->fresh()?->status)->toBe(BookingStatus::Cancelled)
+        ->and($payment->fresh()?->status)->toBe(PaymentStatus::Refunded)
+        ->and($event->fresh()?->available_seats)->toBe(5);
+    assertInventoryConsistent($event);
+});
+
 it('does not let a delayed webhook from a failed attempt touch the newer attempt', function (): void {
     $first = pendingPayment();
     sendWebhook(webhookPayload($first, 'failed'))->assertOk();

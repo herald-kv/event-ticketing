@@ -62,11 +62,20 @@ it('restores seats only once when cancelled twice', function (): void {
     assertInventoryConsistent($event);
 });
 
-it('allows cancellation exactly 24 hours before the event but not one second later', function (): void {
+function confirmedBookingFor(Event $event): Booking
+{
+    $booking = bookingFor($event);
+    $booking->forceFill(['status' => BookingStatus::Confirmed, 'confirmed_at' => now()])->save();
+    Payment::factory()->succeeded()->for($booking)->create(['amount_paise' => $booking->amount_paise]);
+
+    return $booking;
+}
+
+it('allows cancelling a paid booking exactly 24 hours before the event but not one second later', function (): void {
     freezeTime();
     $event = Event::factory()->seats(5)->create(['starts_at' => now()->addHours(24)]);
-    $allowed = bookingFor($event);
-    $rejected = bookingFor($event);
+    $allowed = confirmedBookingFor($event);
+    $rejected = confirmedBookingFor($event);
 
     Sanctum::actingAs($allowed->user);
     postJson("/api/bookings/{$allowed->id}/cancel")->assertOk();
@@ -76,7 +85,20 @@ it('allows cancellation exactly 24 hours before the event but not one second lat
     postJson("/api/bookings/{$rejected->id}/cancel")
         ->assertUnprocessable()->assertJsonPath('error.code', 'CANCELLATION_WINDOW_CLOSED');
 
-    expect($rejected->fresh()?->status)->toBe(BookingStatus::Held);
+    expect($rejected->fresh()?->status)->toBe(BookingStatus::Confirmed)
+        ->and($rejected->payments()->sole()->status)->toBe(PaymentStatus::Succeeded); // no refund
+    assertInventoryConsistent($event);
+});
+
+it('lets an unpaid hold be released inside the 24-hour window and returns its seats', function (): void {
+    $event = Event::factory()->seats(5)->create(['starts_at' => now()->addHours(3)]);
+    $booking = bookingFor($event, 2);
+    Sanctum::actingAs($booking->user);
+
+    postJson("/api/bookings/{$booking->id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+
+    expect($event->fresh()?->available_seats)->toBe(5);
+    assertInventoryConsistent($event);
 });
 
 it('does not let anyone else cancel a booking', function (): void {

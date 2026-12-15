@@ -94,8 +94,9 @@ final class BookingService
     }
 
     /**
-     * Cancel a held or confirmed booking up to 24 hours before the event.
-     * Seats go back to inventory; a successful payment is refunded.
+     * Cancel a booking. An unpaid hold can be released at any time; a confirmed (paid)
+     * booking only up to 24 hours before the event. Seats go back to inventory and a
+     * successful payment is refunded.
      */
     public function cancel(Booking $booking): Booking
     {
@@ -112,9 +113,14 @@ final class BookingService
                 return ApiException::bookingNotCancellable(); // already cancelled or expired
             }
 
-            // Allowed while now <= starts_at - 24h: exactly 24 hours before is still allowed.
-            // Compared at second precision, because DATETIME columns store whole seconds.
-            if (now()->startOfSecond()->greaterThan($event->starts_at->subHours(self::CANCELLATION_CUTOFF_HOURS))) {
+            // The 24-hour cutoff is a refund policy, so it applies to paid (confirmed)
+            // bookings only. An unpaid hold can always be released: no money has moved,
+            // and it only returns seats sooner than the 10-minute expiry would. A payment
+            // still in flight for it is refunded when it lands (late_payment_refunded).
+            // Paid: allowed while now <= starts_at - 24h (exactly 24 hours before is still
+            // allowed), compared at second precision because timestamps store whole seconds.
+            if ($locked->status === BookingStatus::Confirmed
+                && now()->startOfSecond()->greaterThan($event->starts_at->subHours(self::CANCELLATION_CUTOFF_HOURS))) {
                 return ApiException::cancellationWindowClosed();
             }
 
